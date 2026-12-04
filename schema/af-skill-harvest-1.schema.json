@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garyos.local/schema/af-skill-harvest-1.schema.json",
+  "title": "af-skill-harvest/1",
+  "description": "Third-party skill harvest matrix. Upstream content is untrusted DATA. Every ADAPT row names the receiving internal skill, the conflicts with our authority model and the tests required before the adapted guidance becomes canonical; every RESEARCH_ONLY or REJECT row carries a reason. Nothing here installs or enables a skill.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema", "repos", "rows"],
+  "properties": {
+    "schema": {"const": "af-skill-harvest/1"},
+    "repos": {"type": "array", "minItems": 1, "items": {"type": "object",
+      "required": ["repo_url", "commit_sha", "license_spdx", "attribution_required", "copy_permitted", "files_reviewed"],
+      "properties": {
+        "repo_url": {"type": "string", "pattern": "^https://github.com/"},
+        "commit_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "license_spdx": {"type": "string", "minLength": 2},
+        "attribution_required": {"type": "boolean"},
+        "copy_permitted": {"type": "boolean"},
+        "files_reviewed": {"type": "array", "items": {"type": "object", "required": ["path"],
+          "properties": {"path": {"type": "string"}, "blob_sha": {"type": ["string", "null"]}}}}}}},
+    "rows": {"type": "array", "items": {"type": "object",
+      "required": ["repo_url", "commit_sha", "upstream_skill", "files", "methods", "receiving_skill", "conflicting_assumptions", "disposition", "disposition_reason", "tests_required_before_canonical"],
+      "properties": {
+        "repo_url": {"type": "string"},
+        "commit_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "upstream_skill": {"type": "string"},
+        "files": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "methods": {"type": "array", "items": {"type": "string"}},
+        "receiving_skill": {"enum": ["avatar-design", "avatar-mission-control", "avatar-visual-review", "avatar-pipeline-diagnosis", "avatar-region-authoring", "avatar-mcp-operator", "avatar-unity-review", "avatar-readiness", null]},
+        "conflicting_assumptions": {"type": "array", "items": {"type": "object", "required": ["assumption", "conflicts_with"],
+          "properties": {"assumption": {"type": "string"},
+                         "conflicts_with": {"enum": ["blender_mcp", "unity_mcp", "leases", "transactions", "immutable_builds", "product_separation", "meshy_source_authority", "visual_approval", "publishing_boundary", "human_test_gate", "unity_2022_3", "remote_acquisition", "unrestricted_execution", "default_ports"]}}}},
+        "disposition": {"enum": ["ADAPT", "RESEARCH_ONLY", "REJECT"]},
+        "disposition_reason": {"type": "string", "minLength": 8},
+        "tests_required_before_canonical": {"type": "array", "items": {"type": "string"}}},
+      "allOf": [{"if": {"properties": {"disposition": {"const": "ADAPT"}}, "required": ["disposition"]},
+                 "then": {"properties": {"receiving_skill": {"type": "string"}, "tests_required_before_canonical": {"minItems": 1}}}}]}}
+  }
+}

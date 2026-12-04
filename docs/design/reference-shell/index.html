@@ -1,0 +1,415 @@
+<title>Avatar Factory Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: three-pane chat shell (library | conversation with the Lead | canvas) like ChatGPT/Cursor, dark-first, crystalline cyan with a gold human-decision accent */
+:root{
+  --bg:#0a0e14; --bg-2:#0f141c; --bg-3:#151c26; --line:#1f2a38; --line-2:#2a3747;
+  --fg:#e8eef5; --fg-2:#9fb0c3; --fg-3:#64758a;
+  --cyan:#00ced1; --cyan-dim:rgba(0,206,209,.14); --cyan-line:rgba(0,206,209,.35);
+  --gold:#e6b84a; --gold-dim:rgba(230,184,74,.12);
+  --pass:#3ddc97; --fail:#ff5c7a; --fail-dim:rgba(255,92,122,.12); --mute:#55667a;
+  --display:"Outfit",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){
+  --bg:#f3f6f9; --bg-2:#ffffff; --bg-3:#e9eef4; --line:#d7dfe8; --line-2:#c3cdd9;
+  --fg:#0f1722; --fg-2:#45566a; --fg-3:#7a8a9c; --cyan:#009ea1; --cyan-dim:rgba(0,158,161,.12); --cyan-line:rgba(0,158,161,.4);
+  --gold:#a8780f; --gold-dim:rgba(168,120,15,.12); --pass:#13945f; --fail:#d4294c; --fail-dim:rgba(212,41,76,.1); --mute:#8a98a8; color-scheme:light }}
+:root[data-theme="light"]{
+  --bg:#f3f6f9; --bg-2:#ffffff; --bg-3:#e9eef4; --line:#d7dfe8; --line-2:#c3cdd9;
+  --fg:#0f1722; --fg-2:#45566a; --fg-3:#7a8a9c; --cyan:#009ea1; --cyan-dim:rgba(0,158,161,.12); --cyan-line:rgba(0,158,161,.4);
+  --gold:#a8780f; --gold-dim:rgba(168,120,15,.12); --pass:#13945f; --fail:#d4294c; --fail-dim:rgba(212,41,76,.1); --mute:#8a98a8; color-scheme:light }
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--body);
+  padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.app{display:grid;grid-template-columns:240px minmax(360px,1fr) minmax(420px,1.25fr);height:100%;min-height:640px}
+/* ---------- sidebar ---------- */
+.side{background:var(--bg-2);border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.brand{display:flex;align-items:center;gap:10px;padding:16px 16px 12px;font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.2px}
+.brand i{width:22px;height:22px;display:inline-block;background:conic-gradient(from 200deg,var(--cyan),#1b6f8a 40%,var(--cyan) 70%,#9fe9ea);clip-path:polygon(50% 0,100% 30%,85% 100%,15% 100%,0 30%);box-shadow:0 0 14px var(--cyan-dim)}
+.newbtn{margin:4px 12px 12px;padding:9px 12px;border:1px solid var(--line-2);border-radius:10px;display:flex;align-items:center;gap:8px;color:var(--fg)}
+.newbtn:hover{background:var(--bg-3)}
+.side h6{margin:10px 16px 6px;font:500 11px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+.chat-list{display:flex;flex-direction:column;gap:2px;padding:0 8px;overflow:auto}
+.chat-item{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:10px;padding:8px 8px;border-radius:9px;color:var(--fg-2);text-align:left;min-width:0}
+.chat-item.on{background:var(--bg-3);color:var(--fg)}
+.chat-item:hover{background:var(--bg-3)}
+.chat-item .av{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#5a3f9e,#2b1a5c);border:1px solid var(--line-2)}
+.chat-item .av.b{background:linear-gradient(135deg,#2a6f6f,#143c3c)}
+.chat-item .av.c{background:linear-gradient(135deg,#8a4e2b,#4a2612)}
+.chat-item .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-item .t small{display:block;color:var(--fg-3);font-size:11px}
+.dot{width:8px;height:8px;border-radius:50%}
+.dot.gold{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.dot.cyan{background:var(--cyan)}
+.side .foot{margin-top:auto;border-top:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px;font-size:13px}
+.side .foot .u{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#7a5410);display:grid;place-items:center;font:600 12px var(--display);color:#1a1205}
+.plan{margin-left:auto;font:500 10px/1 var(--mono);padding:4px 6px;border:1px solid var(--line-2);border-radius:5px;color:var(--fg-2)}
+/* ---------- chat ---------- */
+.chat{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 20px;border-bottom:1px solid var(--line);min-height:52px}
+.model{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);color:var(--fg)}
+.model:hover{background:var(--bg-3)}
+.model b{font-weight:600}
+.model .chev{color:var(--fg-3);font-size:11px}
+.credits{margin-left:auto;display:flex;align-items:center;gap:8px;font:500 12px var(--mono);color:var(--fg-2);padding:6px 10px;border:1px solid var(--line);border-radius:9px;position:relative}
+.credits .c{width:10px;height:10px;transform:rotate(45deg);background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.pop{position:absolute;right:0;top:calc(100% + 8px);width:300px;background:var(--bg-2);border:1px solid var(--line-2);border-radius:12px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.45);z-index:5;font-family:var(--body);text-align:left}
+.pop h5{margin:0 0 10px;font:600 13px var(--display)}
+.pop .row{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);color:var(--fg-2);font-size:12px}
+.pop .row b{color:var(--fg);font-family:var(--mono);font-weight:500}
+.pop .row:first-of-type{border-top:0}
+.pop .sel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pop label{font-size:11px;color:var(--fg-3);display:block;margin-bottom:4px}
+.pop select{width:100%;background:var(--bg-3);color:var(--fg);border:1px solid var(--line-2);border-radius:7px;padding:6px 8px;font:13px var(--body)}
+.pop .note{font-size:11px;color:var(--fg-3);margin-top:10px}
+.thread{flex:1;overflow:auto;padding:24px 20px 12px;display:flex;flex-direction:column;gap:22px}
+.msg{display:grid;grid-template-columns:30px 1fr;gap:12px;max-width:760px;width:100%;align-self:center}
+.msg .who{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--display)}
+.msg.user .who{background:linear-gradient(135deg,var(--gold),#7a5410);color:#1a1205}
+.msg.lead .who{background:var(--cyan-dim);border:1px solid var(--cyan-line);color:var(--cyan)}
+.msg .body{min-width:0}
+.msg .name{font:600 12px var(--display);color:var(--fg-2);margin-bottom:4px;display:flex;gap:8px;align-items:center}
+.msg .name time{font:400 11px var(--mono);color:var(--fg-3)}
+.msg p{margin:0 0 8px;max-width:64ch}
+.msg p:last-child{margin-bottom:0}
+.steps{display:flex;flex-direction:column;gap:6px;margin:8px 0 10px;font-size:13px;color:var(--fg-2)}
+.steps div{display:flex;align-items:center;gap:8px}
+.steps .k{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font-size:9px;flex:none}
+.k.ok{background:var(--pass);color:#06281a}.k.no{background:var(--fail);color:#2a0810}.k.run{border:2px solid var(--cyan);border-right-color:transparent;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.k.run{animation:none}}
+/* inline region card */
+.card{border:1px solid var(--line-2);background:var(--bg-2);border-radius:14px;padding:14px 16px;margin-top:10px;max-width:640px}
+.card .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.card .hd b{font:600 15px var(--display)}
+.badge{font:500 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 7px;border-radius:5px;border:1px solid var(--line-2);color:var(--fg-2)}
+.badge.judged{color:var(--gold);border-color:var(--gold)}
+.badge.diag{color:var(--fail);border-color:var(--fail)}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.strip figure{margin:0;border-radius:8px;overflow:hidden;background:#6e6e73;aspect-ratio:3/4;position:relative}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+.strip figcaption{position:absolute;left:6px;bottom:6px;font:500 10px var(--mono);padding:3px 6px;border-radius:4px;background:rgba(0,0,0,.6);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:7px;border:1px solid var(--line-2);font:500 12px var(--mono);color:var(--fg-2)}
+.chip i{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font:700 9px var(--body);flex:none}
+.chip.pass i{background:var(--pass);color:#06281a}.chip.fail{border-color:var(--fail);background:var(--fail-dim);color:var(--fg)}.chip.fail i{background:var(--fail);color:#2a0810}
+.chip .lim{color:var(--fg-3)}
+.judges{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;border:1px solid var(--line-2);font-size:12px}
+.pill.fail{border-color:var(--fail)}.pill.fail i{color:var(--fail)}
+.pill.na{color:var(--fg-3);border-style:dashed}.pill small{color:var(--fg-3)}
+.card .act{display:flex;gap:8px;margin-top:12px;align-items:center}
+.btn{padding:8px 12px;border-radius:9px;border:1px solid var(--line-2);color:var(--fg);font-weight:500}
+.btn:hover{background:var(--bg-3)}
+.btn.cy{background:var(--cyan-dim);border-color:var(--cyan-line);color:var(--cyan)}
+.btn:focus-visible,.tab:focus-visible,.cam:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.hint{font-size:12px;color:var(--fg-3)}
+.composer{padding:12px 20px 18px;border-top:1px solid var(--line)}
+.composer .box{max-width:760px;margin:0 auto;border:1px solid var(--line-2);border-radius:14px;background:var(--bg-2);padding:10px 12px 8px;display:flex;flex-direction:column;gap:8px;box-shadow:0 0 0 1px transparent}
+.composer .box:focus-within{border-color:var(--cyan-line);box-shadow:0 0 0 3px var(--cyan-dim)}
+.composer textarea{width:100%;background:none;border:0;color:var(--fg);font:14px var(--body);resize:none;min-height:40px;outline:0}
+.composer .tools{display:flex;align-items:center;gap:6px}
+.composer .tools .ic{width:28px;height:28px;border-radius:7px;color:var(--fg-3);display:grid;place-items:center;border:1px solid var(--line)}
+.composer .send{margin-left:auto;width:32px;height:32px;border-radius:9px;background:var(--cyan);color:#06282a;display:grid;place-items:center;font-weight:700}
+.composer .fine{max-width:760px;margin:6px auto 0;font-size:11px;color:var(--fg-3);text-align:center}
+/* ---------- canvas ---------- */
+.canvas{background:var(--bg-2);border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.ctop{display:flex;align-items:center;gap:4px;padding:8px 14px;border-bottom:1px solid var(--line);min-height:52px}
+.tab{padding:7px 11px;border-radius:8px;color:var(--fg-2);font-weight:500;font-size:13px}
+.tab.on{background:var(--bg-3);color:var(--fg)}
+.ctop .r{margin-left:auto;display:flex;gap:6px}
+.ctop .r .ic{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;color:var(--fg-3)}
+.pane{flex:1;overflow:auto;padding:16px 18px 24px;display:none}
+.pane.on{display:block}
+.diag{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:9px;border:1px solid var(--fail);background:var(--fail-dim);font-size:12px;margin-bottom:14px}
+.diag b{font-family:var(--mono);font-weight:500;color:var(--fail)}
+.viewer{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg-3)}
+.viewer .vh{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.cam{padding:5px 9px;border-radius:7px;font:500 12px var(--mono);color:var(--fg-2)}
+.cam.on{background:var(--cyan-dim);color:var(--cyan)}
+.vh .sw{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-2)}
+.tog{width:34px;height:20px;border-radius:999px;background:var(--line-2);position:relative;transition:.15s}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.tog.on{background:var(--cyan)}.tog.on::after{left:16px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+.pair figure{margin:0;background:#6e6e73;position:relative;aspect-ratio:480/650;overflow:hidden}
+.pair img{width:100%;height:100%;object-fit:cover;display:block}
+.pair figcaption{position:absolute;top:8px;left:8px;font:500 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 7px;border-radius:5px;background:rgba(0,0,0,.65);color:#fff}
+.sil{display:none;border-top:1px solid var(--line);background:#5c5c62}
+.sil.on{display:block}
+.sil img{width:100%;display:block;max-height:220px;object-fit:cover}
+.sil .cap{font:500 10px var(--mono);color:var(--fg-2);padding:6px 10px;background:var(--bg-3)}
+.caption{font-size:12px;color:var(--fg-2);padding:10px 12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+.caption span::before{content:"— ";color:var(--fg-3)}
+.sec{margin-top:16px}
+.sec h4{margin:0 0 8px;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+.gate-table{display:grid;grid-template-columns:1fr auto auto;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:12px}
+.gate-table>div{padding:7px 10px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.gate-table>div:nth-child(-n+3){border-top:0;background:var(--bg-3);color:var(--fg-3);font:500 10px var(--body);letter-spacing:.08em;text-transform:uppercase}
+.gate-table .v{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.gate-table .f{color:var(--fail);font-weight:600}.gate-table .p{color:var(--pass);font-weight:600}
+/* decision */
+.decide{margin-top:16px;border:1px solid var(--gold);border-radius:14px;padding:14px 16px;background:var(--gold-dim)}
+.decide .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.decide .hd b{font:600 15px var(--display);color:var(--gold)}
+.decide .hd span{font-size:12px;color:var(--fg-2)}
+.decide textarea{width:100%;min-height:68px;background:var(--bg-2);color:var(--fg);border:1px solid var(--line-2);border-radius:9px;padding:9px 11px;font:13px var(--body);resize:vertical}
+.decide textarea:focus{outline:0;border-color:var(--gold)}
+.decide .blk{font-size:12px;color:var(--fg-2);margin:10px 0 4px}
+.decide .blk code{font:12px var(--mono);color:var(--fg);background:var(--bg-2);padding:2px 5px;border-radius:4px;border:1px solid var(--line)}
+.decide .act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.btn.gold{background:var(--gold);color:#1a1205;border-color:var(--gold);font-weight:600}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.decide select{background:var(--bg-2);color:var(--fg);border:1px solid var(--line-2);border-radius:9px;padding:8px 10px;font:13px var(--body)}
+.decide .who{margin-left:auto;font-size:11px;color:var(--fg-3)}
+/* regions */
+.grid13{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.rg{border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--bg-3);display:flex;flex-direction:column;gap:6px;min-height:84px}
+.rg b{font:600 13px var(--display)}
+.rg .st{display:flex;align-items:center;gap:6px;font:500 11px var(--mono);color:var(--fg-3)}
+.rg .st i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--fg-3);display:inline-block}
+.rg.judged{border-color:var(--gold)}.rg.judged .st{color:var(--gold)}.rg.judged .st i{border-color:var(--gold);background:var(--gold)}
+.rg .fg{font:11px var(--mono);color:var(--fail)}
+/* watch */
+.snap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg-3)}
+.snap .sh{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--fg-2)}
+.snap .sh b{font:600 13px var(--display);color:var(--fg)}
+.snap .live{display:inline-flex;align-items:center;gap:6px;font:500 10px var(--mono);letter-spacing:.06em;color:var(--cyan)}
+.snap .live i{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.snap .img{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+.snap .img figure{margin:0;aspect-ratio:480/650;overflow:hidden;background:#6e6e73}
+.snap .img img{width:100%;height:100%;object-fit:cover;display:block}
+.log{font:12px var(--mono);display:flex;flex-direction:column}
+.log div{display:grid;grid-template-columns:64px 1fr auto;gap:10px;padding:7px 12px;border-top:1px solid var(--line);color:var(--fg-2)}
+.log time{color:var(--fg-3)}
+.log .p{color:var(--pass)}.log .f{color:var(--fail)}.log .n{color:var(--cyan)}
+.later{margin-top:12px;border:1px dashed var(--line-2);border-radius:11px;padding:12px;font-size:12px;color:var(--fg-3);text-align:center}
+@media (max-width:1100px){.app{grid-template-columns:200px 1fr 1fr}}
+@media (max-width:860px){.app{grid-template-columns:1fr;height:auto}.side{display:none}.canvas{border-left:0;border-top:1px solid var(--line)}.thread{padding:16px}.strip{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:480px){.pair{grid-template-columns:1fr}.app{min-height:0}}
+</style>
+
+<div class="app">
+  <!-- ========== LIBRARY ========== -->
+  <aside class="side">
+    <div class="brand"><i></i>Avatar Factory</div>
+    <button class="newbtn">＋ New avatar</button>
+    <h6>Building</h6>
+    <div class="chat-list">
+      <button class="chat-item on"><span class="av"></span><span class="t">Lord Z — sphynx cat<small>Torso · waiting on you</small></span><span class="dot gold"></span></button>
+    </div>
+    <h6>Recent</h6>
+    <div class="chat-list">
+      <button class="chat-item"><span class="av b"></span><span class="t">Reef warden<small>Plates locked · 2d</small></span></button>
+      <button class="chat-item"><span class="av c"></span><span class="t">Ember fox (v2)<small>Approved · 5d</small></span><span class="dot cyan"></span></button>
+      <button class="chat-item"><span class="av"></span><span class="t">Test subject 01<small>Refused · shape not supported</small></span></button>
+    </div>
+    <div class="foot"><span class="u">GB</span><span>Gary</span><span class="plan">PRO</span></div>
+  </aside>
+
+  <!-- ========== CONVERSATION ========== -->
+  <main class="chat">
+    <div class="topbar">
+      <button class="model" id="modelBtn"><span>Lead</span><b>Fable 5.1</b><span class="chev">▾</span></button>
+      <button class="model"><span>Designer</span><b>Meshy 5</b><span class="chev">▾</span></button>
+      <button class="credits" id="creditsBtn"><span class="c"></span>1,284 cr<span class="chev">▾</span>
+        <div class="pop" id="creditsPop" hidden>
+          <h5>Credits</h5>
+          <div class="row"><span>Balance</span><b>1,284 cr</b></div>
+          <div class="row"><span>Held · avatar start</span><b>120 cr</b></div>
+          <div class="row"><span>Held · plate lock</span><b>260 cr</b></div>
+          <div class="row"><span>Plan</span><b>pro</b></div>
+          <div class="sel">
+            <div><label for="selLead">Lead</label><select id="selLead"><option>Fable 5.1</option><option>Opus 5.5</option><option>Sonnet 5.5</option></select></div>
+            <div><label for="selDes">Designer</label><select id="selDes"><option>Meshy 5</option><option>Meshy 4</option></select></div>
+          </div>
+          <div class="note">Judges aren't selectable and aren't named. Credits are held when an avatar starts, when plates lock, and when you send a region back. Nothing is charged mid-build.</div>
+        </div>
+      </button>
+    </div>
+
+    <div class="thread">
+      <div class="msg user"><div class="who">GB</div><div class="body"><div class="name">You <time>11:02</time></div>
+        <p>Build the torso for Lord Z from the locked plates. Keep the abs exactly as sculpted.</p></div></div>
+
+      <div class="msg lead"><div class="who">LZ</div><div class="body"><div class="name">Lead <time>11:02</time></div>
+        <p>Starting the torso. The build runs the c007 chain: cut the skin at the shorts line, derive the pelvis and legs from the cloth, loft the join, then bake. I'll show you the board the moment it exists.</p>
+        <div class="steps">
+          <div><span class="k ok">✓</span>Orientation · bake · transition · rings · stray · relief · bounds — passed on the plan</div>
+          <div><span class="k ok">✓</span>Built in Blender · 31,884 tris · 1 component</div>
+          <div><span class="k no">✕</span>3 gates failed on the built mesh (waist seam)</div>
+          <div><span class="k ok">✓</span>Board rendered · 4 cameras · 8 close-ups</div>
+        </div></div></div>
+
+      <div class="msg lead"><div class="who">LZ</div><div class="body"><div class="name">Lead <time>11:09</time></div>
+        <p>The torso is built and judged. The chest and abs match the sculpt. The waist seam does not: the skin cut left a sawtooth where it meets the shorts, and three gates caught it. It can't be approved as it stands.</p>
+        <div class="card">
+          <div class="hd"><b>Torso</b><span class="badge judged">Judged · not approved</span><span class="badge diag">Diagnostic</span></div>
+          <div class="strip">
+            <figure><img src="img/front_cand.jpg" alt="Torso candidate, front"><figcaption>front</figcaption></figure>
+            <figure><img src="img/q34_cand.jpg" alt="Torso candidate, three-quarter"><figcaption>¾ left</figcaption></figure>
+            <figure><img src="img/abs_cand.jpg" alt="Abdomen close-up showing torn waist seam"><figcaption>abs · seam</figcaption></figure>
+          </div>
+          <div class="chips">
+            <span class="chip fail"><i>✕</i>dihedral 180°<span class="lim">/ 60°</span></span>
+            <span class="chip fail"><i>✕</i>edge ratio 38<span class="lim">/ 4</span></span>
+            <span class="chip fail"><i>✕</i>cut-plane slivers 4</span>
+            <span class="chip pass"><i>✓</i>orientation</span>
+            <span class="chip pass"><i>✓</i>bounds</span>
+            <span class="chip pass"><i>✓</i>tris 31.9k</span>
+          </div>
+          <div class="judges">
+            <span class="pill fail"><i>✕</i>judge-a · Fail <small>counts</small></span>
+            <span class="pill na">◌ judge-b · Unavailable <small>does not count</small></span>
+          </div>
+          <div class="act"><button class="btn cy" data-go="board">Open board</button><button class="btn" data-go="watch">See it build</button><span class="hint">Your call is on the right.</span></div>
+        </div></div></div>
+
+      <div class="msg lead"><div class="who">LZ</div><div class="body"><div class="name">Lead <time>11:09</time></div>
+        <p>I'd send this one back with the note "clean the waist cut". That's my recommendation, not a decision. Only you can press it.</p></div></div>
+    </div>
+
+    <div class="composer">
+      <div class="box">
+        <textarea id="composer" placeholder="Message the Lead…"></textarea>
+        <div class="tools"><span class="ic">＋</span><span class="ic">◧</span><button class="send" aria-label="Send">↑</button></div>
+      </div>
+      <div class="fine">The Lead builds and recommends. Approvals, send-backs and publishing stay with you.</div>
+    </div>
+  </main>
+
+  <!-- ========== CANVAS ========== -->
+  <section class="canvas">
+    <div class="ctop">
+      <button class="tab on" data-tab="board">Board</button>
+      <button class="tab" data-tab="watch">Watch it build</button>
+      <button class="tab" data-tab="regions">Regions <span style="color:var(--fg-3)">1/13</span></button>
+      <div class="r"><span class="ic">⤓</span><span class="ic">⋯</span></div>
+    </div>
+
+    <!-- BOARD -->
+    <div class="pane on" id="pane-board">
+      <div class="diag"><b>DIAGNOSTIC</b><span>Built to look at, not to ship. This board can't be promoted or published.</span></div>
+      <div class="viewer">
+        <div class="vh">
+          <button class="cam on" data-cam="front">front</button>
+          <button class="cam" data-cam="back">back</button>
+          <button class="cam" data-cam="q34">¾ left</button>
+          <button class="cam" data-cam="abs">abs close-up</button>
+          <label class="sw"><span>Outline difference</span><button class="tog" id="silTog" role="switch" aria-checked="false" aria-label="Show outline difference"></button></label>
+        </div>
+        <div class="pair">
+          <figure><img id="imgSrc" src="img/front_src.jpg" alt="Source sculpt"><figcaption>Source · your sculpt</figcaption></figure>
+          <figure><img id="imgCand" src="img/front_cand.jpg" alt="Candidate build"><figcaption>Candidate · built</figcaption></figure>
+        </div>
+        <div class="sil" id="silBox"><img id="imgSil" src="img/front_sil.jpg" alt="Outline difference"><div class="cap">red = outline is more than 10 mm off the sculpt · blue = within 0 mm</div></div>
+        <div class="caption">
+          <span>Torso only. The jagged top edge is where the neck attaches; it isn't a hole.</span>
+          <span>Grey is outside the torso on purpose.</span>
+          <span>Left is your sculpt, right is what was built. Compare at the waist.</span>
+          <span>The chest and abs match. The waist seam doesn't.</span>
+        </div>
+      </div>
+
+      <div class="sec"><h4>Gates on the built mesh</h4>
+        <div class="gate-table">
+          <div>Gate</div><div>Value / limit</div><div>Result</div>
+          <div>Transition strip · dihedral</div><div class="v">180° / 60°</div><div class="f">Fail</div>
+          <div>Transition strip · edge ratio</div><div class="v">38 / 4</div><div class="f">Fail</div>
+          <div>Cut-plane slivers</div><div class="v">4 / 0</div><div class="f">Fail</div>
+          <div>Orientation (per patch)</div><div class="v">0 inverted</div><div class="p">Pass</div>
+          <div>Bounds vs raw cloth</div><div class="v">inside</div><div class="p">Pass</div>
+          <div>Triangles</div><div class="v">31,884 / 20k–35k</div><div class="p">Pass</div>
+        </div>
+      </div>
+
+      <div class="sec"><h4>Judges</h4>
+        <div class="judges" style="margin-top:0">
+          <span class="pill fail"><i>✕</i>judge-a · Fail <small>anatomy pass · seam fail</small></span>
+          <span class="pill na">◌ judge-b · Unavailable <small>does not count</small></span>
+        </div>
+        <div class="hint" style="margin-top:6px">Two independent judges check every region. You can't choose or pay for a softer one.</div>
+      </div>
+
+      <div class="decide">
+        <div class="hd"><b>Your decision</b><span>Say it in your own words. It goes in the record exactly as typed.</span></div>
+        <textarea id="quote" placeholder="e.g. Abs are right. Waist seam is torn — clean the cut and show me again."></textarea>
+        <div class="blk">Accept isn't available on this build: <code>transition_strip</code> <code>judge-b unavailable</code></div>
+        <div class="act">
+          <select id="regionSel" aria-label="Region to send back"><option>Send back: Torso</option></select>
+          <button class="btn gold" id="sendBack" disabled>Send region back</button>
+          <span class="who">Only you can press this. The Lead can't.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- WATCH -->
+    <div class="pane" id="pane-watch">
+      <div class="snap">
+        <div class="sh"><b>Torso</b><span>Snapshot · 11:08:41</span><span class="live"><i></i>LIVE</span><span style="margin-left:auto">A still from the build. Not a live view.</span></div>
+        <div class="img">
+          <figure><img src="img/back_src.jpg" alt="Source, back"></figure>
+          <figure><img src="img/back_cand.jpg" alt="Candidate, back"></figure>
+        </div>
+        <div class="log">
+          <div><time>11:08:41</time><span>Board rendered · 4 cameras, 8 close-ups</span><span class="n">latest</span></div>
+          <div><time>11:08:12</time><span>Gate · transition strip dihedral 180° / 60°</span><span class="f">fail</span></div>
+          <div><time>11:08:12</time><span>Gate · cut-plane slivers 4</span><span class="f">fail</span></div>
+          <div><time>11:07:55</time><span>Gate · bake wrap-bound 0.977 / 0.98</span><span class="f">fail</span></div>
+          <div><time>11:07:30</time><span>Gate · orientation, per patch</span><span class="p">pass</span></div>
+          <div><time>11:06:02</time><span>Blender · loft rows relaxed, slivers merged</span><span class="p">ok</span></div>
+          <div><time>11:04:10</time><span>Blender · derived zone remeshed at 6.3 mm</span><span class="p">ok</span></div>
+          <div><time>11:02:40</time><span>Plan · all host gates green</span><span class="p">ok</span></div>
+        </div>
+      </div>
+      <div class="later">Streamed Blender viewport — not in this version. Snapshots are the record.</div>
+    </div>
+
+    <!-- REGIONS -->
+    <div class="pane" id="pane-regions">
+      <div class="grid13">
+        <div class="rg judged"><b>Torso</b><span class="st"><i></i>judged</span><span class="fg">transition_strip</span></div>
+        <div class="rg"><b>Neck &amp; shoulders</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Head</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Arms</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Hands</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Legs</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Feet</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Tail</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Shorts</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Cuffs</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Jewelry</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Earrings</b><span class="st"><i></i>pending</span></div>
+        <div class="rg"><b>Face paint</b><span class="st"><i></i>pending</span></div>
+      </div>
+      <div class="hint" style="margin-top:12px">Regions build in this order. Sending one back never touches the others.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+  // canvas tabs
+  function go(t){ $$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t)); $$('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+t)); }
+  $$('.tab').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
+  $$('[data-go]').forEach(b=>b.addEventListener('click',()=>{go(b.dataset.go); $('.canvas').scrollIntoView({behavior:'smooth',block:'nearest'});}));
+  // cameras
+  $$('.cam').forEach(b=>b.addEventListener('click',()=>{
+    $$('.cam').forEach(c=>c.classList.toggle('on',c===b));
+    const k=b.dataset.cam; $('#imgSrc').src='img/'+k+'_src.jpg'; $('#imgCand').src='img/'+k+'_cand.jpg'; $('#imgSil').src='img/'+k+'_sil.jpg';
+  }));
+  const tog=$('#silTog'); tog.addEventListener('click',()=>{const on=!tog.classList.contains('on'); tog.classList.toggle('on',on); tog.setAttribute('aria-checked',on); $('#silBox').classList.toggle('on',on);});
+  // verdict gating
+  const q=$('#quote'), sb=$('#sendBack'); q.addEventListener('input',()=>{sb.disabled=q.value.trim().length===0;});
+  sb.addEventListener('click',()=>{ sb.textContent='Sent back · recorded'; sb.disabled=true; q.disabled=true; });
+  // credits popover
+  const cb=$('#creditsBtn'), cp=$('#creditsPop');
+  cb.addEventListener('click',e=>{ if(e.target.closest('.pop')) return; cp.hidden=!cp.hidden; });
+  document.addEventListener('click',e=>{ if(!cb.contains(e.target)) cp.hidden=true; });
+})();
+</script>

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garyos.local/schema/face-function-receipt-1.schema.json",
+  "title": "face-function-receipt/1",
+  "status": "SPEC_NOT_IMPLEMENTED",
+  "description": "SPECIFICATION ONLY. No tool produces or reads this receipt yet; no measurement of these quantities exists in the repository. It describes the SEPARATE functional authored-eye gate that must sit beside source fidelity (face-fidelity-receipt/2). The static Meshy source has no lids, no morph targets and no Blink, so source fidelity can never prove Blink, eye look, closure, eyeball visibility, eyebrow stability or seam quality; those are measured on the authored candidate itself. The two receipts are joined ONLY by the exact candidate sha256 (candidate_sha256 here equals face-fidelity-receipt/2 candidate.sha256). The receipt carries numbers and bindings, never a verdict boolean: a reader recomputes pass/fail against frozen thresholds, and visual approval stays Gary's separate gate. Do not cite a receipt of this schema as evidence until a measurement tool, its registry pin and negative controls exist.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "product", "candidate", "fidelity_join", "inputs", "blink_steps", "eye_look", "bound_inputs", "tool"],
+  "properties": {
+    "schema": {"const": "face-function-receipt/1"},
+    "product": {"type": "string", "minLength": 1},
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {"path": {"type": "string"}, "sha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "fidelity_join": {
+      "type": "object",
+      "description": "The join key. The reader refuses the pair unless both receipts name the same candidate bytes.",
+      "additionalProperties": false,
+      "required": ["fidelity_receipt_sha256", "candidate_sha256"],
+      "properties": {"fidelity_receipt_sha256": {"$ref": "#/$defs/sha256"}, "candidate_sha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_sha256", "interface_sha256", "contract_sha256", "thresholds_sha256"],
+      "properties": {
+        "source_sha256": {"$ref": "#/$defs/sha256"},
+        "interface_sha256": {"$ref": "#/$defs/sha256", "description": "topology / control reference only"},
+        "contract_sha256": {"$ref": "#/$defs/sha256"},
+        "thresholds_sha256": {"$ref": "#/$defs/sha256", "description": "functional thresholds, frozen before any candidate is measured"}
+      }
+    },
+    "blink_steps": {
+      "type": "array",
+      "description": "Exactly the five Blink steps in order. Every value is a measurement of the authored candidate at that step.",
+      "minItems": 5,
+      "maxItems": 5,
+      "prefixItems": [
+        {"$ref": "#/$defs/blink_step_0"}, {"$ref": "#/$defs/blink_step_25"}, {"$ref": "#/$defs/blink_step_50"}, {"$ref": "#/$defs/blink_step_75"}, {"$ref": "#/$defs/blink_step_100"}
+      ],
+      "items": false
+    },
+    "eye_look": {
+      "type": "object",
+      "description": "Eye-look measurements (automatic eye look and eyeball motion), numbers only.",
+      "additionalProperties": false,
+      "required": ["directions", "eyeball_visibility_at_extremes"],
+      "properties": {
+        "directions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "yaw_deg", "pitch_deg", "iris_centre_displacement_mm", "eyeball_visible_fraction", "sclera_exposed_fraction", "lid_penetration_mm"],
+            "properties": {
+              "name": {"type": "string"},
+              "yaw_deg": {"type": "number"},
+              "pitch_deg": {"type": "number"},
+              "iris_centre_displacement_mm": {"type": "number"},
+              "eyeball_visible_fraction": {"type": "number", "minimum": 0, "maximum": 1},
+              "sclera_exposed_fraction": {"type": "number", "minimum": 0, "maximum": 1},
+              "lid_penetration_mm": {"type": "number", "minimum": 0}
+            }
+          }
+        },
+        "eyeball_visibility_at_extremes": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "bound_inputs": {
+      "type": "object",
+      "description": "What produced the numbers, bound by hash: the posed captures (not source captures), the rig / shape-key driver identities and the camera set used for functional views.",
+      "additionalProperties": false,
+      "required": ["posed_capture_manifest_sha256", "camera_set_sha256", "driver_identities"],
+      "properties": {
+        "posed_capture_manifest_sha256": {"$ref": "#/$defs/sha256"},
+        "camera_set_sha256": {"$ref": "#/$defs/sha256"},
+        "driver_identities": {"type": "object", "additionalProperties": {"type": "string"}, "description": "automatic driver / manual slider identity per feature; a configured enum or an available shape name is not a driver"}
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {"name": {"type": "string"}, "version": {"type": "string"}}
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "blink_step_common": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "aperture_area_mm2", "aperture_height_mm", "closure_fraction", "seam_gap_mm", "seam_penetration_mm", "seam_normal_jump_p99_deg", "eyebrow_displacement_mm", "eyebrow_normal_change_p99_deg", "eyeball_visible_fraction"],
+      "properties": {
+        "step": {"type": "integer"},
+        "aperture_area_mm2": {"type": "number", "minimum": 0},
+        "aperture_height_mm": {"type": "number", "minimum": 0},
+        "closure_fraction": {"type": "number", "minimum": 0, "maximum": 1, "description": "1 - aperture_area / aperture_area at step 0"},
+        "seam_gap_mm": {"type": "number", "minimum": 0, "description": "largest open gap between upper and lower lid where the lids should meet"},
+        "seam_penetration_mm": {"type": "number", "minimum": 0},
+        "seam_normal_jump_p99_deg": {"type": "number", "minimum": 0},
+        "eyebrow_displacement_mm": {"type": "number", "minimum": 0, "description": "max displacement of eyebrow vertices relative to step 0 (stability)"},
+        "eyebrow_normal_change_p99_deg": {"type": "number", "minimum": 0},
+        "eyeball_visible_fraction": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "blink_step_0": {"allOf": [{"$ref": "#/$defs/blink_step_common"}, {"properties": {"step": {"const": 0}}}]},
+    "blink_step_25": {"allOf": [{"$ref": "#/$defs/blink_step_common"}, {"properties": {"step": {"const": 25}}}]},
+    "blink_step_50": {"allOf": [{"$ref": "#/$defs/blink_step_common"}, {"properties": {"step": {"const": 50}}}]},
+    "blink_step_75": {"allOf": [{"$ref": "#/$defs/blink_step_common"}, {"properties": {"step": {"const": 75}}}]},
+    "blink_step_100": {"allOf": [{"$ref": "#/$defs/blink_step_common"}, {"properties": {"step": {"const": 100}}}]}
+  }
+}

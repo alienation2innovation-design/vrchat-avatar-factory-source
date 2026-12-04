@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-component-correction-spec-1",
+  "title": "Component correction spec",
+  "description": "Authored by the Lead from the reviewed boards and Gary's REJECT_VISUAL or CHANGE_AGAIN feedback: exactly one component, one safe defect slug, one visible defect, one intended visible change, and an explicit bounded mutable mask split into vertex ids, material slots and interface ids. record-defect hashes this file as the mask.",
+  "type": "object",
+  "required": [
+    "schema",
+    "component_id",
+    "defect_slug",
+    "visible_defect",
+    "intended_visible_change",
+    "mutable_mask"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "af-component-correction-spec/1"
+    },
+    "component_id": {
+      "type": "string",
+      "enum": [
+        "head-face-ears",
+        "neck-shoulders",
+        "torso-back-pelvis",
+        "upper-arms-elbows",
+        "forearms-wrists",
+        "hands-digits",
+        "thighs-knees",
+        "lower-legs-ankles-feet",
+        "tail",
+        "upper-garments",
+        "trousers-sash-panels",
+        "accessories"
+      ]
+    },
+    "defect_slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,47}$"
+    },
+    "visible_defect": {
+      "type": "string",
+      "minLength": 1
+    },
+    "intended_visible_change": {
+      "type": "string",
+      "minLength": 1
+    },
+    "camera_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "mutable_mask": {
+      "type": "object",
+      "required": [
+        "vertex_ids",
+        "material_slots",
+        "interface_ids"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "vertex_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "material_slots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "interface_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "why": {
+      "type": "string"
+    }
+  }
+}

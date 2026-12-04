@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "af-fidelity-import-certificate-1",
+  "title": "Fidelity import certificate",
+  "description": "What a measurement FOUND, in a form that cannot be mistaken for what a hash proves. The defect this schema exists to close was measured, not argued: a certificate used to be accepted on the strength of its self-digest alone, so a document whose verdict read UNMEASURED came back adoptable, current, integration-ready and dependency-closing -- and so did the literal object {\"literally\": \"anything\"} once it had been hashed. A digest answers 'was this edited?'. Nothing more. ONE VERDICT AUTHORISES ADOPTION: SUPPORTED, and only with an empty refusals list. The others exist so that PRESERVATION has a vocabulary -- an UNMEASURED certificate is a good reason to keep an artefact and never a reason to use it. `refusals` is REQUIRED even when empty, because an absent list says nobody looked while `[]` says nothing was found. `scope` is required for the same reason a digest carries one in factory/fidelity/identity.py: a verdict with no statement of what it covers is a word every reader interprets differently. Validated by factory/fidelity/certificate.py.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "verdict",
+    "refusals",
+    "scope",
+    "subject",
+    "utc",
+    "digest"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-fidelity-import-certificate/1"
+    },
+    "verdict": {
+      "enum": [
+        "SUPPORTED",
+        "PRESERVED_UNMEASURED",
+        "UNMEASURED",
+        "UNKNOWN",
+        "REFUSED"
+      ],
+      "description": "SUPPORTED: measured, and every check the scope claims to cover was performed and held -- the ONLY verdict that authorises adoption. PRESERVED_UNMEASURED: preserved deliberately, fidelity not measured; keep it, never use it. UNMEASURED: no measurement was possible -- not a failure, not a pass, and never a pass. UNKNOWN: the measurement ran and its result cannot be interpreted. REFUSED: the measurement was attempted and the artefact failed it. The vocabulary is closed: an invented verdict would be interpreted by whoever read it next, and the friendly reading always wins."
+    },
+    "refusals": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 5
+      },
+      "description": "Every reason at once, in the house style of factory/connector/canonical.py -- no severity field, no warning tier. REQUIRED even when empty: `[]` states that nothing was found and a missing key states that nobody looked, and those are not the same claim. A SUPPORTED verdict carrying any refusal is a contradiction and is refused."
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "covers",
+        "excludes"
+      ],
+      "description": "What this verdict covers and, more importantly, what it does not.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "covers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "excludes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The half a reader gets wrong."
+        },
+        "warning": {
+          "type": "string"
+        }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "What is being certified -- source hash, artefact ids, or both. A verdict about nothing in particular attaches to whatever the reader happens to be holding.",
+      "properties": {
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "artifact_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "measurements": {
+      "type": "object",
+      "description": "Optional. The numbers behind the verdict, each with the scope that says what it means."
+    },
+    "utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Integrity only. Passing it proves the bytes have not moved since somebody sealed them, and proves nothing whatever about what they say."
+    }
+  }
+}

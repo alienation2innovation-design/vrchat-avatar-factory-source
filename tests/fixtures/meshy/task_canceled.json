@@ -1,0 +1,16 @@
+{
+  "id": "0193f2c4-51a7-7b3e-9d20-6c1a4f8e0009",
+  "type": "multi_image_to_3d",
+  "status": "CANCELED",
+  "progress": 17,
+  "preceding_tasks": 0,
+  "model_urls": {},
+  "thumbnail_url": "",
+  "texture_urls": [],
+  "task_error": null,
+  "created_at": 1787961600000,
+  "started_at": 1787961612000,
+  "finished_at": 1787961700000,
+  "expires_at": 0,
+  "consumed_credits": null
+}

@@ -1,0 +1,144 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-lord-z-repaired-candidate-response-1.schema.json",
+  "title": "af-lord-z-repaired-candidate-response/1",
+  "description": "The response receipt Gary's local-console designation of ONE verified repaired candidate writes (factory/qa/repairdesignation.py). It binds one typed answer to the exact verify-handoff receipt and verified-blend digests; it is not cryptographic proof of identity, it names the medallion field writer's INPUT and it approves nothing visual.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "avatar_id",
+    "verify_receipt_path",
+    "verify_receipt_sha256",
+    "verified_blend_path",
+    "verified_blend_sha256",
+    "prepared_sha256",
+    "returned_sha256",
+    "source_sha256",
+    "candidate_object",
+    "lineage_id",
+    "verify_operation_id",
+    "response",
+    "decision_by",
+    "decision_utc",
+    "account_sid_sha256",
+    "host_identity_sha256",
+    "console_check",
+    "process_ancestry",
+    "challenge_sha256",
+    "trust_limits"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-lord-z-repaired-candidate-response/1"
+    },
+    "avatar_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "verify_receipt_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "verify_receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "verified_blend_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "verified_blend_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "prepared_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "returned_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "candidate_object": {
+      "type": "string",
+      "minLength": 1
+    },
+    "response": {
+      "type": "string",
+      "enum": [
+        "DESIGNATE_REPAIRED_CANDIDATE",
+        "REFUSE_CANDIDATE"
+      ]
+    },
+    "decision_by": {
+      "const": "Gary Barrios"
+    },
+    "decision_utc": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "account_sid_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "host_identity_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "console_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stdin_isatty",
+        "stdout_isatty"
+      ],
+      "properties": {
+        "stdin_isatty": {
+          "type": "boolean"
+        },
+        "stdout_isatty": {
+          "type": "boolean"
+        }
+      }
+    },
+    "process_ancestry": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "pid",
+          "name"
+        ],
+        "properties": {
+          "pid": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "challenge_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "trust_limits": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lineage_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "verify_operation_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

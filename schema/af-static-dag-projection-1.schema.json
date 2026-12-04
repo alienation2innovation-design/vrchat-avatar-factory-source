@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "af-static-dag-projection-1",
+  "title": "Static DAG projection",
+  "description": "The immutable half of a mission graph, separated from the diary of its execution. agents/dag/af-r14.json carries 136 distinct node keys; six of them are topology and the rest record what has happened. Hashing the file therefore fails in both directions at once: the number moves when a sibling lane finishes (invalidating a healthy running lane's admission) and it does not distinguish a graph from one somebody advanced by editing `state` to DELIVERED. This projection is produced by an ALLOWLIST -- fields are included by name, so a key invented next week is dropped by default rather than joining the authority digest through an oversight in a denylist. Produced by factory/fidelity/dagprojection.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "nodes",
+    "dangling_dependencies",
+    "projection_scope"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-static-dag-projection/1"
+    },
+    "schema_version": {
+      "type": "string",
+      "description": "The schema_version of the DAG document this was projected from, carried through because it is a declared property of the graph rather than of the run."
+    },
+    "milestone": {
+      "type": "string"
+    },
+    "lineage": {
+      "type": "string"
+    },
+    "resource_classes": {
+      "type": "object",
+      "description": "Declared capacities. Present in the projection because a capacity is a structural constraint on the graph, and because factory/supervisor/lease.py must read it from here rather than from a file whose ABSENCE currently yields a silent capacity of 1 that satisfies its own capacity==1 guard.",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Sorted by task_id, so a reordered source file is the same graph.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resource": {
+            "type": "string"
+          },
+          "writes": {
+            "type": "boolean"
+          },
+          "weight": {
+            "type": "string"
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unlocks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "owner": {},
+          "lineage": {},
+          "acceptance": {},
+          "owned_paths": {},
+          "forbidden_paths": {},
+          "supersedes": {},
+          "superseded_by": {},
+          "deferred": {},
+          "question": {}
+        }
+      }
+    },
+    "dangling_dependencies": {
+      "type": "array",
+      "description": "Dependency ids named by a node but not present in this graph. Reported rather than refused, because the live AF-R14 graph really does depend on ids outside itself -- but a dependency that silently resolves to nothing is a dependency that closes for free.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "projection_scope": {
+      "type": "object",
+      "description": "What the digest beside this covers and, more importantly, what it EXCLUDES. The house rule from factory/fidelity/identity.py: a digest with no scope beside it is a number every reader interprets differently, and one of them is wrong.",
+      "required": [
+        "name",
+        "covers",
+        "excludes",
+        "warning"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "covers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "excludes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "warning": {
+          "type": "string"
+        }
+      }
+    },
+    "provenance_only_raw_dag_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "PROVENANCE ONLY, and named so that a reader cannot mistake it. It is a hash of the entire DAG document including every execution-state field. It is excluded from the authority digest, no resolver reads it, and factory.fidelity.dagprojection.require_authority_digest REFUSES a record that offers only this."
+    },
+    "provenance_only_source_path": {
+      "type": "string",
+      "description": "Where this was read from. Excluded from the authority digest: the same graph read from a worktree copy is the same graph, and a digest that disagreed would fail every lane that runs outside the main checkout."
+    }
+  }
+}

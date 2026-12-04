@@ -1,0 +1,271 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-source-census-1",
+  "title": "Bounded source census",
+  "description": "The finite, package-based inventory of every Lord Beeruz / Lord Zyvrax / Lord Z asset a rebuild may name. Every package and every member carries exactly one of four dispositions. Package disposition never grants rights to a member: a member resolves for production only when it is itself production_selectable and the requested SourceUse is in its allowed_uses. Paths are relative to an explicit evidence root supplied at resolution time, use '/' only, and are never identity on their own -- the full sha256 is.",
+  "type": "object",
+  "required": [
+    "schema",
+    "census_id",
+    "avatar_id",
+    "lineage_id",
+    "generated_utc",
+    "generated_at_commit",
+    "expected_package_roots",
+    "excluded_patterns",
+    "packages",
+    "mandatory_members"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "relative_path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!\\.\\.?(/|$))(?!.*/\\.\\.?(/|$))(?!.*//)(?!.*\\\\)(?![A-Za-z]:).+$"
+    },
+    "disposition": {
+      "type": "string",
+      "enum": [
+        "APPEARANCE_SOURCE",
+        "PRODUCTION_OR_TECHNIQUE_DONOR",
+        "NEGATIVE_CONTROL",
+        "HISTORICAL_ONLY"
+      ]
+    },
+    "use": {
+      "type": "string",
+      "enum": [
+        "AUDIT",
+        "GEOMETRY",
+        "STYLE",
+        "PROPORTION",
+        "COSTUME",
+        "SYMBOL",
+        "MARKING",
+        "MATERIAL",
+        "RIG",
+        "TECHNIQUE"
+      ]
+    },
+    "member": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "bytes",
+        "disposition",
+        "production_selectable",
+        "allowed_uses"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "$ref": "#/definitions/relative_path"
+        },
+        "sha256": {
+          "$ref": "#/definitions/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "disposition": {
+          "$ref": "#/definitions/disposition"
+        },
+        "production_selectable": {
+          "type": "boolean"
+        },
+        "allowed_uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/use"
+          },
+          "uniqueItems": true
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "package": {
+      "type": "object",
+      "required": [
+        "package_id",
+        "path",
+        "recursive",
+        "disposition",
+        "immutable",
+        "why",
+        "member_count",
+        "package_digest",
+        "excluded",
+        "members"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "package_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
+        },
+        "path": {
+          "$ref": "#/definitions/relative_path"
+        },
+        "recursive": {
+          "type": "boolean"
+        },
+        "disposition": {
+          "$ref": "#/definitions/disposition"
+        },
+        "immutable": {
+          "type": "boolean",
+          "description": "true: verification refuses any byte or population change. false: a tracked, still-evolving code family whose drift is reported as an observation, never a refusal; git is its authority."
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
+        },
+        "member_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "package_digest": {
+          "$ref": "#/definitions/sha256"
+        },
+        "excluded": {
+          "type": "object",
+          "required": [
+            "count",
+            "bytes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "members": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/member"
+          }
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "af-source-census/1"
+    },
+    "census_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "avatar_id": {
+      "const": "lord-z"
+    },
+    "lineage_id": {
+      "const": "lord-z-full-rebuild-v1"
+    },
+    "generated_utc": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "generated_at_commit": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|UNKNOWN)$"
+    },
+    "expected_package_roots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "root",
+          "expansion",
+          "id_prefix",
+          "disposition",
+          "immutable"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "root": {
+            "$ref": "#/definitions/relative_path"
+          },
+          "expansion": {
+            "type": "string",
+            "enum": [
+              "SELF",
+              "CHILDREN",
+              "FILES"
+            ]
+          },
+          "id_prefix": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
+          },
+          "disposition": {
+            "$ref": "#/definitions/disposition"
+          },
+          "immutable": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "excluded_patterns": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "packages": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/package"
+      }
+    },
+    "mandatory_members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "package_id",
+          "path",
+          "sha256"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "package_id": {
+            "type": "string"
+          },
+          "path": {
+            "$ref": "#/definitions/relative_path"
+          },
+          "sha256": {
+            "$ref": "#/definitions/sha256"
+          },
+          "resolved_through": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

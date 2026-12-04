@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barrios-a2i.local/schema/af-lane-result-2.schema.json",
+  "title": "AF Lane Result 2",
+  "description": "Version 2 of af-lane-result. EVERY v1 field is retained unchanged and af-lane-result-1.schema.json stays on disk and stays readable -- this is an addition, not a replacement, and no existing lane record becomes invalid. Two things are new. (1) `receipt_digest` is REQUIRED: a lane result that does not name the af-post-run-receipt/1 it belongs to is a claim with no chain behind it, and the chain is what makes replacing the receipt AND the result together still fail against the independently written broker-state anchor. (2) `outcome` gains QUARANTINED_UNMEASURED. v1's four values -- DELIVERED, PARTIAL, BLOCKED, REFUSED -- are retained EXACTLY and none is replaced; FAILED is deliberately NOT added, because an earlier draft invented it and silently dropped BLOCKED (somebody else must move first) and REFUSED (the lane declined on principle), which do not mean 'it failed'. QUARANTINED_UNMEASURED is terminal and durably COLLECTABLE -- cleanup must not be able to erase it, because the record of what happened is the only thing quarantine exists to keep -- while being non-adoptable, non-current, not integration-ready, and unable to close a dependency. v1 has no word for that outcome, which is exactly why an E0 run may not be recorded in v1.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema_version",
+    "task_id",
+    "outcome",
+    "headline",
+    "produced",
+    "tests",
+    "assumptions",
+    "deliberately_not_done",
+    "open_for_the_lead",
+    "blockers",
+    "approves",
+    "rights",
+    "receipt_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "af-lane-result/2"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+      "description": "Must equal the manifest's task_id. A result that names another lane is a filing error, and the broker refuses it."
+    },
+    "wave_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "milestone": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "role": {
+      "enum": [
+        "avatar-lead",
+        "candidate-worker",
+        "qa-auditor",
+        "render-review"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "DELIVERED",
+        "PARTIAL",
+        "BLOCKED",
+        "REFUSED",
+        "QUARANTINED_UNMEASURED"
+      ],
+      "description": "DELIVERED: every required output exists and the lane stands behind it. PARTIAL: some of the brief was done and the rest is named in deliberately_not_done. BLOCKED: an external dependency stopped it. REFUSED: the lane declined the brief and said why. There is no 'SUCCESS' and no bare boolean -- a lane that half-worked must be able to say so without lying in either direction. QUARANTINED_UNMEASURED: the lane produced artefacts whose fidelity could not be measured, so they are preserved as evidence and may never be adopted. It is TERMINAL and durably COLLECTABLE; only adoption, currentness, integration-readiness and dependency closure refuse it."
+    },
+    "headline": {
+      "type": "string",
+      "minLength": 20,
+      "description": "One sentence: what actually happened. This is the line the Lead's consolidated report prints, so it must carry the finding rather than the activity."
+    },
+    "produced": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "what"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "what": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      },
+      "description": "What this lane made, each with a sentence saying what it is. Hashes are optional here because the broker records the authoritative ones for required_outputs at finish; a hash written here that disagrees with the broker's is a reported conflict, not a silent overwrite."
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "exit_code"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exit_code": {
+            "type": "integer"
+          },
+          "passed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "failed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "skipped": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "The command AND its exit code, because a test summary without an exit code is a claim. May be empty only when the lane genuinely ran none, and the Lead's report says so out loud rather than reading empty as green."
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 5
+      }
+    },
+    "deliberately_not_done": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 5
+      },
+      "description": "Scope the lane chose not to take. The single most consistently written field in the prior corpus, and the one that stops a partial delivery reading as a complete one."
+    },
+    "open_for_the_lead": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item",
+          "why"
+        ],
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 5
+          },
+          "why": {
+            "type": "string",
+            "minLength": 10
+          }
+        }
+      },
+      "description": "Decisions this lane is NOT entitled to make. These aggregate into the Lead's one report as the list of things a human must settle."
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "what",
+          "why"
+        ],
+        "properties": {
+          "what": {
+            "type": "string",
+            "minLength": 5
+          },
+          "why": {
+            "type": "string",
+            "minLength": 10
+          },
+          "needs": {
+            "type": "string",
+            "enum": [
+              "human_ruling",
+              "another_lane",
+              "external",
+              "unclassified"
+            ],
+            "description": "WHO CAN CLEAR THIS. Optional, and its absence means UNCLASSIFIED rather than 'nobody' -- 303 blocker rows across 37 lanes predate this field and none of them is retroactively classified here. `human_ruling` is the only value the board escalates, and it is the only structured way a lane can say 'only Gary can clear this'. Before this field existed, z20-o4-repair discovered that the corrected O4 metric falsifies its own 45-degree floor, wrote that correctly into its result, and `af-lead` went on reporting 'nothing is left to do' -- because nothing read `blockers` at all. The prose said 'a ruling from Gary'; scanning for that phrase would be the same prose-as-evidence defect the census just shed."
+          },
+          "decision_id": {
+            "type": "string",
+            "minLength": 3,
+            "description": "The id this blocker becomes in `human_decisions_outstanding`, e.g. 'HUMAN:o4-lower-bound'. Lets a ruling be matched to the blocker it answers instead of being re-raised every time the board is built."
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "what"
+        ],
+        "properties": {
+          "what": {
+            "type": "string",
+            "minLength": 10
+          },
+          "measured": {},
+          "where": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "approves": {
+      "type": "string",
+      "minLength": 4,
+      "description": "What this lane approves. The answer is always nothing: a lane produces candidates and evidence, and the human gate is Gary. The field exists so the claim is explicit and checkable -- laneresult.py refuses approval-claiming language here, the way rc1/ledger.py refuses it in a campaign record."
+    },
+    "rights": {
+      "type": "string",
+      "minLength": 4,
+      "description": "The licensing/rights position of whatever this lane produced, or an explicit statement that it produced nothing with a rights dimension. UNKNOWN is a legitimate answer and fails closed downstream; silence is not."
+    },
+    "digests": {
+      "type": "object"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "receipt_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The af-post-run-receipt/1 digest this result belongs to. That receipt digest covers the certificate, the admission, the task, the attempt, the run, the artefact ids, the artefact byte hashes and the disposition -- all inside one number -- and tools/af/broker.py records it INDEPENDENTLY in the broker state at finish. The independent anchor is the point: swapping the receipt and this result together still fails."
+    }
+  }
+}

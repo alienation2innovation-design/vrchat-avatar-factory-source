@@ -1,0 +1,22 @@
+{
+  "manifest_version": "0.1.0",
+  "avatar": {
+    "id": "synthetic-five-finger",
+    "name": "Synthetic Five Finger"
+  },
+  "rig": {
+    "unmapped_bones": []
+  },
+  "platforms": [
+    "Windows",
+    "Android"
+  ],
+  "descriptor": {
+    "view_position": [
+      0.0,
+      1.62,
+      0.08
+    ],
+    "view_position_space": "unity"
+  }
+}

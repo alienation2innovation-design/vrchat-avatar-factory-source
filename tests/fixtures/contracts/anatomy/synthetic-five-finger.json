@@ -1,0 +1,91 @@
+{
+  "schema": "af-anatomy-contract/1",
+  "contract_id": "synthetic-five-finger",
+  "version": "1.0.0",
+  "avatar_id": "synthetic-five-finger",
+  "manifest": "tests/fixtures/contracts/synthetic-five-finger-manifest.json",
+  "kind": "humanoid",
+  "motion_archetype": "synthetic-humanoid-hand-5",
+  "coordinate_system": {
+    "source_space": "blender",
+    "up": "Z",
+    "forward": "-Y",
+    "units": "m",
+    "side_sign": {
+      "axis": "X",
+      "left_is_positive": true,
+      "measured_by": "declared by the fixture; this avatar is a test archetype and has no mesh"
+    }
+  },
+  "rest_pose": {
+    "space": "t_pose",
+    "tolerance_deg": 5.0,
+    "twist_tolerance_fraction": 0.1,
+    "why": "A conventional humanoid: the ordinary case the factory must handle without a code branch."
+  },
+  "hands": {
+    "sides": ["Left", "Right"],
+    "symmetry": "mirrored",
+    "mirror_tolerance_mm": 0.01,
+    "palm_bone": "{side}Hand",
+    "digits": [
+      {
+        "name": "Thumb",
+        "joints": ["Proximal", "Intermediate", "Distal"],
+        "physical": true,
+        "humanoid_slot": "{side}{name}{joint}",
+        "opposable": true
+      },
+      {
+        "name": "Index",
+        "joints": ["Proximal", "Intermediate", "Distal"],
+        "physical": true,
+        "humanoid_slot": "{side}{name}{joint}",
+        "opposable": false
+      },
+      {
+        "name": "Middle",
+        "joints": ["Proximal", "Intermediate", "Distal"],
+        "physical": true,
+        "humanoid_slot": "{side}{name}{joint}",
+        "opposable": false
+      },
+      {
+        "name": "Ring",
+        "joints": ["Proximal", "Intermediate", "Distal"],
+        "physical": true,
+        "humanoid_slot": "{side}{name}{joint}",
+        "opposable": false
+      },
+      {
+        "name": "Little",
+        "joints": ["Proximal", "Intermediate", "Distal"],
+        "physical": true,
+        "humanoid_slot": "{side}{name}{joint}",
+        "opposable": false
+      }
+    ]
+  },
+  "arm_chains": [
+    {
+      "side": "Left",
+      "shoulder": "LeftShoulder",
+      "upper": "LeftUpperArm",
+      "lower": "LeftLowerArm",
+      "hand": "LeftHand"
+    },
+    {
+      "side": "Right",
+      "shoulder": "RightShoulder",
+      "upper": "RightUpperArm",
+      "lower": "RightLowerArm",
+      "hand": "RightHand"
+    }
+  ],
+  "unmapped_slots": {
+    "cite": "tests/fixtures/contracts/synthetic-five-finger-manifest.json#/rig/unmapped_bones",
+    "why": "Nothing is unmapped on a conventional five-finger humanoid, and an empty list is the honest way to say that: the citation still resolves, and the count still cross-checks.",
+    "expected_count": 0
+  },
+  "notes": "A test archetype. It exists to prove that a conventional humanoid certifies through the same contract machinery as a four-digit paw, with no code branch between them."
+}

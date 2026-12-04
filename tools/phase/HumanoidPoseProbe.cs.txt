@@ -1,0 +1,516 @@
+// Diagnostic, read-only (2026-11-20).  For ANY Humanoid prefab: what the REAL imported Avatar does with the SDK's own proxy clips (T-Pose, IK-Pose, stand, crouch),
+// with a stand -> crouch -> stand muscle transition, wrist muscle sweeps and closed / open fingers, on the prefab's original renderers and materials; plus where the
+// skin's wrist actually is relative to the hand joint (axial slices of radius and hand weight in the sampled T-Pose).  Positions are written in the avatar's own frame
+// (right, up, forward, metres, root at the origin); every derived angle is computed by the caller from them, so no limit lives here.
+// Optional controlled change, IN MEMORY ONLY (nothing is saved, the importer is not touched): -afVariant builds a second Avatar from the same model with a named
+// change to the reference pose and repeats the clip samples with it, so a difference in the result is attributable to that one change.
+//   legs_vertical_feet_forward : each UpperLeg turned so hip->knee->ankle hangs straight down, each Foot turned about the vertical so the toes point forward
+//   knees_forward_2deg         : as stored, then each knee bent 2 degrees forward (thigh forward, shin back) in the reference
+//   hands_knuckle_elev=<deg>   : each Hand turned about the forearm axis until its knuckle line (little -> index) has that elevation; nothing else moves
+//   hands_flat_along_forearm   : each Hand turned so wrist->middle knuckle lies on the forearm axis and the knuckle line is level (palm down)
+// Editor Humanoid sampling with the pelvis where the clip puts it: not VRChat tracking, IK, locomotion blending or contact behaviour.
+//   Unity.exe -projectPath P -executeMethod HumanoidPoseProbe.Run -afPrefab Assets/...prefab -afOut DIR [-afVariant name[,name]] [-afImages 0|1]
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+public static class HumanoidPoseProbe
+{
+    const string Proxy = "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Animation/ProxyAnim/";
+    static string Arg(string k, string d) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : d; }
+    static string F(float v) { return v.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture); }
+
+    public static void Run()
+    {
+        string outDir = Arg("-afOut", "pose-probe");
+        Directory.CreateDirectory(outDir);
+        int code = 0;
+        try { Inner(outDir); }
+        catch (Exception e) { File.WriteAllText(Path.Combine(outDir, "ERROR.txt"), e.ToString()); code = 1; }
+        EditorApplication.Exit(code);
+    }
+
+    static Vector3 right, up, fwd, origin;
+    static Camera cam;
+    static string dir;
+    static bool images;
+
+    static void Shot(string file, Vector3 target, Vector3 from, float half, int w = 900, int h = 900)
+    {
+        if (!images) return;
+        cam.aspect = w / (float)h;
+        float dist = half / Mathf.Tan(15f * Mathf.Deg2Rad);
+        cam.transform.position = target + from.normalized * dist;
+        cam.transform.LookAt(target, Mathf.Abs(Vector3.Dot(from.normalized, up)) > 0.95f ? fwd : up);
+        AFCapture.Save(cam, Path.Combine(dir, file), w, h);          // the factory's capture: bakes every skinned renderer in its current pose, original materials
+    }
+
+    static string Bones(Animator anim)
+    {
+        var sb = new StringBuilder("{");
+        bool first = true;
+        for (int i = 0; i < (int)HumanBodyBones.LastBone; i++)
+        {
+            var t = anim.GetBoneTransform((HumanBodyBones)i);
+            if (t == null) continue;
+            Vector3 p = t.position - origin;
+            if (!first) sb.Append(","); first = false;
+            sb.Append("\"" + ((HumanBodyBones)i) + "\":[" + F(Vector3.Dot(p, right)) + "," + F(Vector3.Dot(p, up)) + "," + F(Vector3.Dot(p, fwd)) + "]");
+        }
+        return sb.Append("}").ToString();
+    }
+
+    static void BodyShots(string name, Vector3 c)
+    {
+        Shot(name + "_front.png", c, fwd, 1.0f);
+        Shot(name + "_side.png", c, right, 1.0f);
+        Shot(name + "_front34.png", c, fwd + right * 0.8f + up * 0.15f, 1.0f);
+    }
+
+    static void HandShots(string name, Animator anim)
+    {
+        foreach (var sd in new[] { "Left", "Right" })
+        {
+            var ha = anim.GetBoneTransform(sd == "Left" ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand); var la = anim.GetBoneTransform(sd == "Left" ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+            Vector3 along = (ha.position - la.position).normalized, c = ha.position + along * 0.01f;
+            Vector3 o = Vector3.Cross(along, up); if (o.sqrMagnitude < 1e-4f) o = fwd; o.Normalize(); if (Vector3.Dot(o, fwd) < 0) o = -o;
+            Vector3 u = Vector3.Cross(o, along).normalized; if (Vector3.Dot(u, up) < 0) u = -u;
+            Shot(name + "_hand" + sd + "_above.png", c, u + o * 0.001f, 0.20f, 800, 800);
+            Shot(name + "_hand" + sd + "_front.png", c, o, 0.20f, 800, 800);
+            Shot(name + "_hand" + sd + "_below.png", c, -u + o * 0.001f, 0.20f, 800, 800);
+        }
+    }
+
+    // The clip's own muscle curves, read at time t and set through HumanPoseHandler on the given Avatar: no playable graph, no foot IK, no controller.
+    static HumanPose ClipPose(AnimationClip clip, float t, HumanPose basePose, List<string> unmapped)
+    {
+        var names = HumanTrait.MuscleName;
+        var idx = new Dictionary<string, int>();
+        for (int i = 0; i < names.Length; i++) idx[names[i]] = i;
+        var m = new float[names.Length];
+        Vector3 rt = basePose.bodyPosition; var rq = new float[] { 0, 0, 0, 1 }; bool anyQ = false;
+        foreach (var bnd in AnimationUtility.GetCurveBindings(clip))
+        {
+            if (bnd.type != typeof(Animator)) continue;
+            float v = AnimationUtility.GetEditorCurve(clip, bnd).Evaluate(t);
+            string pn = bnd.propertyName;
+            if (pn == "RootT.x") { rt.x = v; continue; } if (pn == "RootT.y") { rt.y = v; continue; } if (pn == "RootT.z") { rt.z = v; continue; }
+            if (pn == "RootQ.x") { rq[0] = v; anyQ = true; continue; } if (pn == "RootQ.y") { rq[1] = v; anyQ = true; continue; } if (pn == "RootQ.z") { rq[2] = v; anyQ = true; continue; } if (pn == "RootQ.w") { rq[3] = v; anyQ = true; continue; }
+            string key = pn;
+            if (pn.StartsWith("LeftHand.") || pn.StartsWith("RightHand."))           // "LeftHand.Index.1 Stretched" -> "Left Index 1 Stretched"
+            { var parts = pn.Split('.'); if (parts.Length == 3) key = (pn.StartsWith("Left") ? "Left " : "Right ") + parts[1] + " " + parts[2]; }
+            int k;
+            if (idx.TryGetValue(key, out k)) m[k] = v; else if (unmapped != null && !unmapped.Contains(pn)) unmapped.Add(pn);
+        }
+        var q = anyQ ? new Quaternion(rq[0], rq[1], rq[2], rq[3]).normalized : Quaternion.identity;
+        return new HumanPose { bodyPosition = rt, bodyRotation = q, muscles = m };
+    }
+
+    // axial slices through the wrist of every skinned renderer, in the pose the avatar is in now
+    static string WristSlices(GameObject go, Animator anim)
+    {
+        var rows = new List<string>();
+        foreach (var sd in new[] { "Left", "Right" })
+        {
+            var ha = anim.GetBoneTransform(sd == "Left" ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand); var la = anim.GetBoneTransform(sd == "Left" ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+            Vector3 f = (ha.position - la.position).normalized; float forearm = Vector3.Distance(ha.position, la.position);
+            foreach (var smr in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (smr.sharedMesh == null) continue;
+                var baked = new Mesh(); smr.BakeMesh(baked, true);
+                var vs = baked.vertices; var bw = smr.sharedMesh.boneWeights; var bones = smr.bones;
+                if (bw.Length != vs.Length) { UnityEngine.Object.DestroyImmediate(baked); continue; }
+                var isHand = new bool[bones.Length]; var isFore = new bool[bones.Length];
+                for (int i = 0; i < bones.Length; i++) { isHand[i] = bones[i] != null && bones[i].IsChildOf(ha); isFore[i] = bones[i] != null && bones[i].IsChildOf(la) && !isHand[i]; }
+                const int N = 64; const float lo = -0.20f, step = 0.005f;
+                var cnt = new int[N]; var rad = new double[N]; var hw = new double[N]; var fw = new double[N]; var cen = new Vector3[N];
+                var l2w = smr.transform.localToWorldMatrix; int used = 0;
+                var sv = new List<int>[N]; for (int i = 0; i < N; i++) sv[i] = new List<int>();
+                var wp = new Vector3[vs.Length];
+                for (int i = 0; i < vs.Length; i++)
+                {
+                    wp[i] = l2w.MultiplyPoint3x4(vs[i]);
+                    Vector3 d = wp[i] - ha.position; float s = Vector3.Dot(d, f); if (s < lo || s >= lo + N * step) continue;
+                    float r = (d - f * s).magnitude; if (r > 0.10f) continue;
+                    float h = 0, fo = 0; var b = bw[i];
+                    if (b.weight0 > 0) { if (isHand[b.boneIndex0]) h += b.weight0; if (isFore[b.boneIndex0]) fo += b.weight0; }
+                    if (b.weight1 > 0) { if (isHand[b.boneIndex1]) h += b.weight1; if (isFore[b.boneIndex1]) fo += b.weight1; }
+                    if (b.weight2 > 0) { if (isHand[b.boneIndex2]) h += b.weight2; if (isFore[b.boneIndex2]) fo += b.weight2; }
+                    if (b.weight3 > 0) { if (isHand[b.boneIndex3]) h += b.weight3; if (isFore[b.boneIndex3]) fo += b.weight3; }
+                    if (h + fo < 0.5f) continue;                       // the other arm, the torso
+                    int k = (int)((s - lo) / step); sv[k].Add(i); cnt[k]++; hw[k] += h; fw[k] += fo; cen[k] += d - f * s; used++;
+                }
+                if (used == 0) { UnityEngine.Object.DestroyImmediate(baked); continue; }
+                var sl = new List<string>();
+                for (int k = 0; k < N; k++)
+                {
+                    if (cnt[k] == 0) continue;
+                    Vector3 c = cen[k] / cnt[k]; double rr = 0; float rmax = 0;
+                    foreach (int i in sv[k]) { Vector3 d = wp[i] - ha.position; float s = Vector3.Dot(d, f); float r = (d - f * s - c).magnitude; rr += r; if (r > rmax) rmax = r; }
+                    sl.Add("[" + F(lo + (k + 0.5f) * step) + "," + cnt[k] + "," + F((float)(rr / cnt[k])) + "," + F(rmax) + "," + F((float)(hw[k] / cnt[k])) + "," + F((float)(fw[k] / cnt[k])) + "]");
+                }
+                rows.Add("{\"side\":\"" + sd + "\",\"renderer\":\"" + smr.name + "\",\"forearm_m\":" + F(forearm) + ",\"vertices\":" + used + ",\"columns\":[\"s_from_hand_joint_m\",\"n\",\"mean_radius_m\",\"max_radius_m\",\"mean_hand_weight\",\"mean_forearm_weight\"],\"slices\":[" + string.Join(",", sl) + "]}");
+                UnityEngine.Object.DestroyImmediate(baked);
+            }
+        }
+        return "[" + string.Join(",\n", rows) + "]";
+    }
+
+    // "bind:<edit>" parts of a variant change the HIERARCHY ITSELF in memory (the skinned surface does not follow: these are for joint measurements only, never for images of the surface):
+    //   bind:toes_out=<deg>   the Toes joint is put at this toe-out angle from the Foot joint (0 = straight ahead), same horizontal distance and height
+    //   bind:foot_turn=<deg>  the Foot bone (and the Toes with it) is turned about the vertical through the ankle, inward by this angle
+    //   bind:knee_fwd=<mm> / bind:knee_out=<mm>   the knee joint is moved, hip and ankle stay
+    //   bind:ankle_out=<mm>   the whole leg is swung about the hip until the ankle has moved outward by this much
+    //   bind:thigh_roll=<deg> / bind:shin_roll=<deg>   the bone is rolled about its own axis, outward positive; its child keeps its world rotation
+    //   bind:leg_out=<deg>    thigh and shin are turned about the hip-ankle line, outward by this angle; the Foot keeps its world rotation
+    static void BindEdit(Func<string, Transform> H, string part)
+    {
+        if (!part.StartsWith("bind:")) return;
+        string e = part.Substring(5); float v = float.Parse(e.Substring(e.IndexOf('=') + 1), System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var sd in new[] { "Left", "Right" })
+        {
+            float sx = sd == "Left" ? -1f : 1f;
+            Transform ul = H(sd + "UpperLeg"), ft = H(sd + "Foot"), toe = H(sd + "Toes");
+            if (e.StartsWith("toes_out="))
+            {
+                Vector3 d = toe.position - ft.position; float h = Mathf.Sqrt(d.x * d.x + d.z * d.z); var tr = toe.rotation;
+                toe.position = ft.position + new Vector3(sx * h * Mathf.Sin(v * Mathf.Deg2Rad), d.y, h * Mathf.Cos(v * Mathf.Deg2Rad)); toe.rotation = tr;
+            }
+            else if (e.StartsWith("foot_turn=")) ft.rotation = Quaternion.AngleAxis(-sx * v, Vector3.up) * ft.rotation;
+            else if (e.StartsWith("leg_out="))
+            {
+                var fr = ft.rotation; var fp = ft.position;
+                ul.rotation = Quaternion.AngleAxis(sx * v, Vector3.up) * ul.rotation;
+                // the turn is about the vertical through the hip; the ankle is put back on its place by a second small turn of the thigh, then the foot keeps its world rotation
+                ul.rotation = Quaternion.FromToRotation((ft.position - ul.position).normalized, (fp - ul.position).normalized) * ul.rotation;
+                ft.rotation = fr;
+            }
+            else if (e.StartsWith("knee_fwd=") || e.StartsWith("knee_out="))
+            {
+                // the knee joint is moved by this many mm (forward, or outward), hip and ankle stay, the Foot keeps its world rotation; segment lengths change slightly (measurement only)
+                Transform ll = H(sd + "LowerLeg"); var fr = ft.rotation; var fp = ft.position;
+                Vector3 want = ll.position + (e.StartsWith("knee_fwd=") ? Vector3.forward : Vector3.right * sx) * (v / 1000f);
+                ul.rotation = Quaternion.FromToRotation((ll.position - ul.position).normalized, (want - ul.position).normalized) * ul.rotation;
+                ll.rotation = Quaternion.FromToRotation((ft.position - ll.position).normalized, (fp - ll.position).normalized) * ll.rotation;
+                ft.rotation = fr;
+            }
+            else if (e.StartsWith("thigh_roll=") || e.StartsWith("shin_roll="))
+            {
+                // the bone is ROLLED about its own axis (outward positive), its child keeps its world rotation: what a changed bone roll in the authoring file does (no joint moves)
+                Transform ll = H(sd + "LowerLeg");
+                if (e.StartsWith("thigh_roll=")) { var c = ll.rotation; ul.rotation = Quaternion.AngleAxis(-sx * v, (ll.position - ul.position).normalized) * ul.rotation; ll.rotation = c; }
+                else { var c = ft.rotation; ll.rotation = Quaternion.AngleAxis(-sx * v, (ft.position - ll.position).normalized) * ll.rotation; ft.rotation = c; }
+            }
+            else if (e.StartsWith("ankle_out="))
+            {
+                // the whole leg is swung about the hip (front view) until the ankle has moved outward by this many mm; the Foot keeps its world rotation
+                var fr = ft.rotation; Vector3 want = ft.position + Vector3.right * sx * (v / 1000f);
+                ul.rotation = Quaternion.FromToRotation((ft.position - ul.position).normalized, (want - ul.position).normalized) * ul.rotation; ft.rotation = fr;
+            }
+            else throw new Exception("unknown bind edit: " + part);
+        }
+    }
+
+    static Avatar Variant(GameObject prefab, Avatar baseAvatar, string what)
+    {
+        // a fresh copy of the same hierarchy, put into the STORED reference pose, changed, and rebuilt in memory
+        var go = (GameObject)UnityEngine.Object.Instantiate(prefab);
+        go.transform.position = Vector3.zero; go.transform.rotation = Quaternion.identity;
+        var hd = baseAvatar.humanDescription;
+        var byName = new Dictionary<string, Transform>();
+        foreach (var t in go.GetComponentsInChildren<Transform>(true)) if (!byName.ContainsKey(t.name)) byName[t.name] = t;
+        var modelledRot = byName.ToDictionary(kv => kv.Key, kv => kv.Value.rotation);                       // the hierarchy as the prefab holds it (the modelled pose), before the stored reference is applied
+        foreach (var sb in hd.skeleton) { Transform t; if (byName.TryGetValue(sb.name, out t) && t != go.transform) { t.localPosition = sb.position; t.localRotation = sb.rotation; t.localScale = sb.scale; } }
+        Func<string, Transform> H = human => { var hb = hd.human.FirstOrDefault(x => x.humanName == human); return hb.boneName != null && byName.ContainsKey(hb.boneName) ? byName[hb.boneName] : null; };
+        // a bind edit also moves joints: the description's skeleton below takes its positions from the edited hierarchy
+        string whole = what;
+        foreach (var part in whole.Split('+'))
+        {
+        what = part.Trim();
+        if (what.StartsWith("bind:")) { BindEdit(H, what); continue; }
+        // legs_as_modelled (2026-11-21): the leg bones stored exactly as the model holds them (its own sideways stance and knee line), instead of straight down under the hips.
+        // legs_as_modelled_sagittal: the same, then each segment swung only front-to-back until it is vertical in the side view (the sideways stance is kept).
+        // legs_modelled_to_vertical=<f>: from the modelled legs, each segment swung the fraction f of the way to straight down (0 = as modelled, 1 = legs_vertical)
+        if (what.StartsWith("legs_modelled_to_vertical="))
+        {
+            float f = float.Parse(what.Substring(what.IndexOf('=') + 1), System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var sd in new[] { "Left", "Right" })
+            {
+                Transform ul = H(sd + "UpperLeg"), ll = H(sd + "LowerLeg"), ft = H(sd + "Foot"), toe = H(sd + "Toes");
+                foreach (var t in new[] { ul, ll, ft, toe }) if (t != null) t.rotation = modelledRot[t.name];
+                var footRot = ft.rotation;
+                ul.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation((ll.position - ul.position).normalized, Vector3.down), f) * ul.rotation;
+                ll.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation((ft.position - ll.position).normalized, Vector3.down), f) * ll.rotation;
+                ft.rotation = footRot;
+            }
+            continue;
+        }
+        if (what == "legs_as_modelled" || what == "legs_as_modelled_sagittal")
+        {
+            foreach (var sd in new[] { "Left", "Right" })
+            {
+                Transform ul = H(sd + "UpperLeg"), ll = H(sd + "LowerLeg"), ft = H(sd + "Foot"), toe = H(sd + "Toes");
+                foreach (var t in new[] { ul, ll, ft, toe }) if (t != null) t.rotation = modelledRot[t.name];
+                if (what == "legs_as_modelled_sagittal")
+                {
+                    var footRot = ft.rotation;
+                    foreach (var seg in new[] { (ul, ll), (ll, ft) })
+                    {
+                        Vector3 d = (seg.Item2.position - seg.Item1.position).normalized; Vector3 want = new Vector3(d.x, -Mathf.Sqrt(Mathf.Max(0f, 1f - d.x * d.x)), 0f);
+                        seg.Item1.rotation = Quaternion.FromToRotation(d, want) * seg.Item1.rotation;
+                    }
+                    ft.rotation = footRot;
+                }
+            }
+            continue;
+        }
+        // twist=<v>: how much of a limb's end roll Unity moves into the segment above it (the importer's Upper / Lower Arm and Leg Twist; 0.5 on every build so far).
+        // twist_arm=<v> / twist_leg=<v> change one limb pair only.  The reference pose itself is not touched by these.
+        if (what.StartsWith("twist"))
+        {
+            float v = float.Parse(what.Substring(what.IndexOf('=') + 1), System.Globalization.CultureInfo.InvariantCulture);
+            if (what.StartsWith("twist=") || what.StartsWith("twist_arm=")) { hd.upperArmTwist = v; hd.lowerArmTwist = v; }
+            if (what.StartsWith("twist=") || what.StartsWith("twist_leg=")) { hd.upperLegTwist = v; hd.lowerLegTwist = v; }
+            continue;
+        }
+        foreach (var sd in new[] { "Left", "Right" })
+        {
+            if (what == "legs_vertical_feet_forward" || what == "knees_forward_2deg" || what == "legs_vertical" || what == "legs_vertical_knee_forward")
+            {
+                Transform ul = H(sd + "UpperLeg"), ll = H(sd + "LowerLeg"), ft = H(sd + "Foot"), toe = H(sd + "Toes");
+                if (what == "legs_vertical" || what == "legs_vertical_knee_forward")
+                {
+                    // each leg hangs straight down from the hip, the foot keeps its own world rotation (toes stay where the model points them)
+                    var footRot = ft.rotation;
+                    ul.rotation = Quaternion.FromToRotation((ll.position - ul.position).normalized, Vector3.down) * ul.rotation;
+                    ll.rotation = Quaternion.FromToRotation((ft.position - ll.position).normalized, Vector3.down) * ll.rotation;
+                    if (what == "legs_vertical_knee_forward")
+                    {
+                        ul.rotation = Quaternion.AngleAxis(-3f, Vector3.right) * ul.rotation;      // thigh forward (knee toward +Z)
+                        ll.rotation = Quaternion.AngleAxis(6f, Vector3.right) * ll.rotation;       // shin back by the same at the ankle: the knee sits in front of the hip-ankle line
+                    }
+                    ft.rotation = footRot;
+                }
+                else if (what == "legs_vertical_feet_forward")
+                {
+                    ul.rotation = Quaternion.FromToRotation((ll.position - ul.position).normalized, Vector3.down) * ul.rotation;
+                    ll.rotation = Quaternion.FromToRotation((ft.position - ll.position).normalized, Vector3.down) * ll.rotation;
+                    if (toe != null) { Vector3 d = toe.position - ft.position; d.y = 0; if (d.sqrMagnitude > 1e-8f) ft.rotation = Quaternion.FromToRotation(d.normalized, Vector3.forward) * ft.rotation; }
+                }
+                else
+                {
+                    var footRot = ft.rotation;
+                    ul.rotation = Quaternion.AngleAxis(-1f, Vector3.right) * ul.rotation;       // thigh forward (knee toward +Z)
+                    ll.rotation = Quaternion.AngleAxis(2f, Vector3.right) * ll.rotation;        // shin back
+                    ft.rotation = footRot;
+                }
+            }
+            if (what.StartsWith("roll_upperleg=") || what.StartsWith("roll_lowerleg=") || what.StartsWith("roll_foot="))
+            {
+                // REFERENCE roll of one leg bone about its own axis (hip->knee, knee->ankle, the foot about the shin's axis), outward positive, mirrored by side; children keep their world rotation
+                float v = float.Parse(what.Substring(what.IndexOf('=') + 1), System.Globalization.CultureInfo.InvariantCulture);
+                Transform ul = H(sd + "UpperLeg"), ll = H(sd + "LowerLeg"), ft = H(sd + "Foot");
+                float sx = sd == "Left" ? -1f : 1f;
+                if (what.StartsWith("roll_upperleg=")) { var c = ll.rotation; ul.rotation = Quaternion.AngleAxis(-sx * v, (ll.position - ul.position).normalized) * ul.rotation; ll.rotation = c; }
+                else if (what.StartsWith("roll_lowerleg=")) { var c = ft.rotation; ll.rotation = Quaternion.AngleAxis(-sx * v, (ft.position - ll.position).normalized) * ll.rotation; ft.rotation = c; }
+                else ft.rotation = Quaternion.AngleAxis(-sx * v, (ft.position - ll.position).normalized) * ft.rotation;
+            }
+            if (what.StartsWith("roll_upperarm=") || what.StartsWith("roll_lowerarm="))
+            {
+                // REFERENCE roll of one arm bone about its own axis (shoulder->elbow, elbow->wrist), mirrored by side; its child keeps its world rotation
+                // one value for both sides, or "<left>|<right>"
+                string[] lr = what.Substring(what.IndexOf('=') + 1).Split('|');
+                float v = float.Parse(lr[sd == "Left" || lr.Length < 2 ? 0 : 1], System.Globalization.CultureInfo.InvariantCulture);
+                Transform ua = H(sd + "UpperArm"), la = H(sd + "LowerArm"), ha = H(sd + "Hand"); float sx = sd == "Left" ? 1f : -1f;
+                if (what.StartsWith("roll_upperarm=")) { var c = la.rotation; ua.rotation = Quaternion.AngleAxis(sx * v, (la.position - ua.position).normalized) * ua.rotation; la.rotation = c; }
+                else { var c = ha.rotation; la.rotation = Quaternion.AngleAxis(sx * v, (ha.position - la.position).normalized) * la.rotation; ha.rotation = c; }
+            }
+            if (what.StartsWith("hands_knuckle_elev="))
+            {
+                // turn each Hand about the forearm axis until the knuckle line (little -> index) has the given elevation in the reference pose; nothing else moves
+                float target = float.Parse(what.Substring(what.IndexOf('=') + 1), System.Globalization.CultureInfo.InvariantCulture);
+                Transform la = H(sd + "LowerArm"), ha = H(sd + "Hand"), idx = H(sd + " Index Proximal"), lit = H(sd + " Little Proximal");
+                if (idx == null) idx = H(sd + "IndexProximal"); if (lit == null) lit = H(sd + "LittleProximal");
+                Vector3 f = (ha.position - la.position).normalized;
+                Func<float> elev = () => Mathf.Asin(Mathf.Clamp((idx.position - lit.position).normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+                float e0 = elev(); ha.rotation = Quaternion.AngleAxis(1f, f) * ha.rotation; float sgn = elev() > e0 ? 1f : -1f; ha.rotation = Quaternion.AngleAxis(-1f, f) * ha.rotation;
+                for (int it = 0; it < 30; it++) { float d = target - elev(); if (Mathf.Abs(d) < 0.01f) break; ha.rotation = Quaternion.AngleAxis(sgn * d, f) * ha.rotation; }
+            }
+            if (what == "hands_flat_along_forearm")
+            {
+                Transform la = H(sd + "LowerArm"), ha = H(sd + "Hand"), mid = H(sd + " Middle Proximal"), idx = H(sd + " Index Proximal"), lit = H(sd + " Little Proximal");
+                if (mid == null) mid = H(sd + "MiddleProximal"); if (idx == null) idx = H(sd + "IndexProximal"); if (lit == null) lit = H(sd + "LittleProximal");
+                Vector3 f = (ha.position - la.position).normalized;
+                ha.rotation = Quaternion.FromToRotation((mid.position - ha.position).normalized, f) * ha.rotation;
+                Vector3 k = idx.position - lit.position; k -= f * Vector3.Dot(k, f);                // the knuckle line, across the forearm axis
+                Vector3 want = k; want.y = 0; if (want.sqrMagnitude > 1e-8f && k.sqrMagnitude > 1e-8f) ha.rotation = Quaternion.FromToRotation(k.normalized, want.normalized) * ha.rotation;
+            }
+        }
+        }
+        what = whole;
+        var skel = new List<SkeletonBone>();
+        foreach (var sb in hd.skeleton) { Transform t; if (byName.TryGetValue(sb.name, out t)) skel.Add(new SkeletonBone { name = sb.name, position = t == go.transform ? sb.position : t.localPosition, rotation = t == go.transform ? sb.rotation : t.localRotation, scale = sb.scale }); else skel.Add(sb); }
+        hd.skeleton = skel.ToArray();
+        // the root of the instantiated copy carries the prefab's name; the description names the model root
+        var av = AvatarBuilder.BuildHumanAvatar(go, hd);
+        UnityEngine.Object.DestroyImmediate(go);
+        if (av == null || !av.isValid || !av.isHuman) throw new Exception("variant avatar did not build: " + what);
+        av.name = "probe-variant-" + what;
+        return av;
+    }
+
+    static void Inner(string outDir)
+    {
+        dir = outDir; images = Arg("-afImages", "1") != "0";
+        string prefabPath = Arg("-afPrefab", "");
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (prefab == null) throw new Exception("prefab not found: " + prefabPath);
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        go.transform.position = Vector3.zero; go.transform.rotation = Quaternion.identity;
+        AFCapture.subject = go;
+        var anim = go.GetComponent<Animator>();
+        if (anim == null || anim.avatar == null || !anim.avatar.isHuman || !anim.avatar.isValid) throw new Exception("the prefab has no valid Humanoid Avatar");
+        var realAvatar = anim.avatar;
+        anim.runtimeAnimatorController = null; anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        origin = go.transform.position;
+        Func<HumanBodyBones, Transform> T = b => anim.GetBoneTransform(b);
+        right = T(HumanBodyBones.RightUpperArm).position - T(HumanBodyBones.LeftUpperArm).position; right.y = 0; right.Normalize();
+        up = Vector3.up; fwd = Vector3.Cross(right, up); if (Vector3.Dot(fwd, go.transform.forward) < 0) fwd = -fwd;
+
+        foreach (var l in new[] { (new Vector3(35, -35, 0), 1.0f), (new Vector3(25, 150, 0), 0.5f), (new Vector3(-40, 90, 0), 0.35f), (new Vector3(-60, 0, 0), 0.25f) })
+        { var lg = new GameObject("L"); var lc = lg.AddComponent<Light>(); lc.type = LightType.Directional; lc.intensity = l.Item2; lg.transform.rotation = Quaternion.Euler(l.Item1); }
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.55f, 0.55f, 0.58f);
+        cam = new GameObject("Cam").AddComponent<Camera>(); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.80f, 0.80f, 0.82f); cam.fieldOfView = 30; cam.nearClipPlane = 0.02f; cam.farClipPlane = 50;
+
+        var names = HumanTrait.MuscleName;
+        Func<string, int> mi = n => { int k = Array.IndexOf(names, n); if (k < 0) throw new Exception("no muscle " + n); return k; };
+        string[] clipNames = { "proxy_tpose", "proxy_ikpose", "proxy_stand_still", "proxy_crouch_still" };
+        var clips = new Dictionary<string, AnimationClip>();
+        foreach (var c in clipNames) { var cl = AssetDatabase.LoadAssetAtPath<AnimationClip>(Proxy + c + ".anim"); if (cl == null) throw new Exception("SDK clip missing: " + c); clips[c] = cl; }
+
+        var rows = new List<string>();
+        Vector3 bodyC = origin + up * 0.85f;
+Func<string> twistJson = () => "null";
+        Action<string, string, string> row = (name, kind, extra) => rows.Add("{\"pose\":\"" + name + "\",\"kind\":\"" + kind + "\",\"avatar\":\"" + anim.avatar.name + "\"" + (extra ?? "") + ",\"twist_vs_bind_deg\":" + twistJson() + ",\"bones\":" + Bones(anim) + "}");
+
+        row("as_instantiated", "scene", null);
+        BodyShots("00_as_instantiated", bodyC);
+
+        // the hierarchy exactly as instantiated (the bind), kept so every variant starts from it and its round trip can be measured against it
+        var allT = go.GetComponentsInChildren<Transform>(true);
+        var bindLocal = allT.Select(t => (t.localPosition, t.localRotation, t.localScale)).ToArray();
+        HumanBodyBones[] limb = { HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+                                  HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.RightHand };
+        var bindRot = limb.ToDictionary(b => b, b => T(b).rotation);
+        var bindPos = limb.ToDictionary(b => b, b => T(b).position - T(HumanBodyBones.Hips).position);
+        var variants = new List<string> { "" };
+        foreach (var v in Arg("-afVariant", "").Split(',')) if (v.Trim().Length > 0) variants.Add(v.Trim());
+        var poses = new Dictionary<string, HumanPose>();
+        var unmapped = new List<string>();
+        string slices = "[]";
+        foreach (var variant in variants)
+        {
+            for (int ti = 0; ti < allT.Length; ti++) { allT[ti].localPosition = bindLocal[ti].Item1; allT[ti].localRotation = bindLocal[ti].Item2; allT[ti].localScale = bindLocal[ti].Item3; }
+            // "bind:" parts change the measured hierarchy too; this variant's round trip is then measured against ITS edited bind
+            foreach (var part in variant.Split('+')) BindEdit(hn => T((HumanBodyBones)Enum.Parse(typeof(HumanBodyBones), hn)), part.Trim());
+            var curLocal = allT.Select(t => (t.localPosition, t.localRotation, t.localScale)).ToArray();
+            bindRot = limb.ToDictionary(b => b, b => T(b).rotation);
+            bindPos = limb.ToDictionary(b => b, b => T(b).position - T(HumanBodyBones.Hips).position);
+            {
+                // twist against the bind: the bone's rotation relative to its PARENT bone, compared with the same in the (edited) bind, decomposed about the bone's own axis
+                // (thigh: hip->knee, shin: knee->ankle, foot: the shin's axis, upper arm: shoulder->elbow, forearm: elbow->wrist, hand: the forearm's axis).  Legs: outward positive.
+                var chain = new[] { (HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, false), (HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, false), (HumanBodyBones.LeftFoot, HumanBodyBones.LeftLowerLeg, true),
+                                    (HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, false), (HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, false), (HumanBodyBones.RightFoot, HumanBodyBones.RightLowerLeg, true),
+                                    (HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, false), (HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, false), (HumanBodyBones.LeftHand, HumanBodyBones.LeftLowerArm, true),
+                                    (HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, false), (HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, false), (HumanBodyBones.RightHand, HumanBodyBones.RightLowerArm, true) };
+                var rel0 = chain.Select(c => Quaternion.Inverse(T(c.Item1).parent.rotation) * T(c.Item1).rotation).ToArray();
+                var ax0 = chain.Select(c => T(c.Item1).InverseTransformDirection(c.Item3 ? (T(c.Item1).position - T(c.Item2).position).normalized : (T(c.Item2).position - T(c.Item1).position).normalized)).ToArray();
+                twistJson = () => "{" + string.Join(",", chain.Select((c, i) =>
+                {
+                    var d = Quaternion.Inverse(rel0[i]) * (Quaternion.Inverse(T(c.Item1).parent.rotation) * T(c.Item1).rotation);
+                    float tw = 2f * Mathf.Atan2(d.x * ax0[i].x + d.y * ax0[i].y + d.z * ax0[i].z, d.w) * Mathf.Rad2Deg; if (tw > 180f) tw -= 360f; if (tw < -180f) tw += 360f;
+                    string nm = c.Item1.ToString(); if (nm.Contains("Leg") || nm.Contains("Foot")) tw *= nm.StartsWith("Left") ? 1f : -1f;
+                    return "\"" + nm + "\":" + F(tw);
+                })) + "}";
+            }
+            anim.avatar = variant == "" ? realAvatar : Variant(prefab, realAvatar, variant);
+            anim.Rebind();
+            for (int ti = 0; ti < allT.Length; ti++) { allT[ti].localPosition = curLocal[ti].Item1; allT[ti].localRotation = curLocal[ti].Item2; allT[ti].localScale = curLocal[ti].Item3; }
+            string tag = variant == "" ? "" : "__" + variant.Replace("=", "_").Replace(".", "p").Replace("+", "_and_").Replace(":", "_");
+            var handler = new HumanPoseHandler(anim.avatar, go.transform);
+            {
+                // ROUND TRIP of the bind through this Avatar: read the bind as a human pose, write it back, compare every limb bone with the bind (world rotation; position from the hips)
+                var rt = new HumanPose(); handler.GetHumanPose(ref rt);
+                string mus = string.Join(",", Enumerable.Range(0, names.Length).Where(k => (names[k].Contains("Leg") || names[k].Contains("Foot") || names[k].Contains("Arm") || names[k].Contains("Forearm") || names[k].Contains("Hand ") || names[k].Contains("Shoulder")) ).Select(k => "\"" + names[k] + "\":" + F(rt.muscles[k])));
+                handler.SetHumanPose(ref rt);
+                var hipsNow = T(HumanBodyBones.Hips).position;
+                string tab = string.Join(",", limb.Select(b => "\"" + b + "\":{\"rotation_deg\":" + F(Quaternion.Angle(bindRot[b], T(b).rotation)) + ",\"moved_mm\":" + F(((T(b).position - hipsNow) - bindPos[b]).magnitude * 1000f) + "}"));
+                var hdv = anim.avatar.humanDescription;
+                row("roundtrip_of_bind" + tag, "roundtrip", ",\"variant\":\"" + variant + "\",\"twist\":{\"upper_arm\":" + F(hdv.upperArmTwist) + ",\"lower_arm\":" + F(hdv.lowerArmTwist) + ",\"upper_leg\":" + F(hdv.upperLegTwist) + ",\"lower_leg\":" + F(hdv.lowerLegTwist) + "},\"muscles_of_bind\":{" + mus + "},\"roundtrip\":{" + tab + "}");
+            }
+            int n = 1;
+            foreach (var c in clipNames)
+            {
+                var hp0 = new HumanPose(); handler.GetHumanPose(ref hp0);
+                var hp = ClipPose(clips[c], 0f, hp0, unmapped);
+                handler.SetHumanPose(ref hp);
+                poses[c + tag] = hp;
+                row(c + tag, "sdk_clip", ",\"body_position\":[" + F(hp.bodyPosition.x) + "," + F(hp.bodyPosition.y) + "," + F(hp.bodyPosition.z) + "]");
+                BodyShots(string.Format("{0:00}_{1}{2}", n, c, tag), bodyC);
+                if (c == "proxy_tpose" || c == "proxy_ikpose") HandShots(string.Format("{0:00}_{1}{2}", n, c, tag), anim);
+                if (c == "proxy_tpose" && variant == "") slices = WristSlices(go, anim);
+                n++;
+            }
+            // stand -> crouch -> stand, through the muscles of the two sampled clips
+            HumanPose a = poses["proxy_stand_still" + tag], b = poses["proxy_crouch_still" + tag];
+            float[] fr = { 0f, 0.25f, 0.5f, 0.75f, 1f, 0.75f, 0.5f, 0.25f, 0f };
+            for (int i = 0; i < fr.Length; i++)
+            {
+                var m = new float[a.muscles.Length]; for (int k = 0; k < m.Length; k++) m[k] = Mathf.Lerp(a.muscles[k], b.muscles[k], fr[i]);
+                var hp = new HumanPose { bodyPosition = Vector3.Lerp(a.bodyPosition, b.bodyPosition, fr[i]), bodyRotation = Quaternion.Slerp(a.bodyRotation, b.bodyRotation, fr[i]), muscles = m };
+                handler.SetHumanPose(ref hp);
+                string nm = string.Format("transition_{0:00}_crouch{1:000}{2}", i, Mathf.RoundToInt(fr[i] * 100), tag);
+                row(nm, "muscle_blend", ",\"crouch_fraction\":" + F(fr[i]));
+                Shot("10_" + nm + "_front.png", bodyC, fwd, 1.0f); Shot("10_" + nm + "_side.png", bodyC, right, 1.0f);
+                Shot("10_" + nm + "_legs_front34.png", origin + up * 0.5f, fwd + right * 0.8f + up * 0.1f, 0.62f);
+            }
+            if (variant != "" && !variant.StartsWith("hands_")) { handler.Dispose(); continue; }
+            // wrists: one muscle at a time from the sampled T-Pose, both sides
+            var tp = poses["proxy_tpose" + tag];
+            var sweeps = new[] { ("Hand Down-Up", -1f), ("Hand Down-Up", -0.5f), ("Hand Down-Up", 0.5f), ("Hand Down-Up", 1f), ("Hand In-Out", -1f), ("Hand In-Out", 1f), ("Forearm Twist In-Out", -1f), ("Forearm Twist In-Out", 1f) };
+            foreach (var s in sweeps)
+            {
+                var m = (float[])tp.muscles.Clone();
+                foreach (var sd in new[] { "Left", "Right" }) m[mi(sd + " " + s.Item1)] = s.Item2;
+                var hp = new HumanPose { bodyPosition = tp.bodyPosition, bodyRotation = tp.bodyRotation, muscles = m };
+                handler.SetHumanPose(ref hp);
+                string nm = "wrist_" + s.Item1.Replace(" ", "").Replace("-", "") + (s.Item2 < 0 ? "_m" : "_p") + Mathf.RoundToInt(Mathf.Abs(s.Item2) * 100).ToString("000") + tag;
+                row(nm, "muscle_sweep", ",\"muscle\":\"" + s.Item1 + "\",\"value\":" + F(s.Item2));
+                HandShots("20_" + nm, anim);
+            }
+            string[] fingers = { "Thumb", "Index", "Middle", "Ring", "Little" };
+            foreach (var fv in new[] { ("fist", -1f), ("open", 0.6f) })
+            {
+                var m = (float[])tp.muscles.Clone();
+                for (int k = 0; k < names.Length; k++) if (fingers.Any(f => names[k].Contains(f)) && names[k].EndsWith("Stretched")) m[k] = fv.Item2;
+                var hp = new HumanPose { bodyPosition = tp.bodyPosition, bodyRotation = tp.bodyRotation, muscles = m };
+                handler.SetHumanPose(ref hp);
+                row("fingers_" + fv.Item1 + tag, "muscle_sweep", ",\"muscle\":\"finger Stretched\",\"value\":" + F(fv.Item2));
+                HandShots("30_fingers_" + fv.Item1 + tag, anim);
+            }
+            handler.Dispose();
+        }
+        var hdR = realAvatar.humanDescription;
+        var map = string.Join(",", hdR.human.Select(h => "\"" + h.humanName + "\":\"" + h.boneName + "\""));
+        File.WriteAllText(Path.Combine(outDir, "wrist-slices.json"), slices);
+        File.WriteAllText(Path.Combine(outDir, "pose-probe.json"), "{\"schema\":\"af-humanoid-pose-probe/1\",\"prefab\":\"" + prefabPath + "\",\"avatar\":\"" + realAvatar.name + "\",\"unity\":\"" + Application.unityVersion +
+            "\",\"frame\":\"right, up, forward in metres from the prefab root\",\"note\":\"the SDK proxy clips' muscle curves at t=0 set through HumanPoseHandler on the imported Humanoid Avatar in the Editor (no foot IK, no controller); variants are in-memory Avatars with one named reference-pose change; nothing saved; not VRChat tracking or IK\"," +
+            "\"clip_curves_not_mapped_to_a_muscle\":[" + string.Join(",", unmapped.Select(u => "\"" + u + "\"")) + "],\"variants\":[" + string.Join(",", variants.Where(v => v != "").Select(v => "\"" + v + "\"")) + "],\"human\":{" + map + "},\"poses\":[\n" + string.Join(",\n", rows) + "]}");
+    }
+}

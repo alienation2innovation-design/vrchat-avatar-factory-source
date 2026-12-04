@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.output/
+.tanstack/
+.nitro/
+.vite/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+.env.*
+!.env.example
+builds/

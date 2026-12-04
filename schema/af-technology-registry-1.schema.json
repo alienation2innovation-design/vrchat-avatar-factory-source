@@ -1,0 +1,804 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrchat-avatar-factory.local/schema/af-technology-registry-1.schema.json",
+  "title": "AF technology registry",
+  "description": "GENERATED FILE -- do not hand-edit. Produced by tools/af/techregschema.py from the constants in factory/techreg.py, which is the single authoritative source for every vocabulary below. tests/unit/test_techreg_schema.py asserts the committed bytes equal what the generator emits, so a constant changed without regenerating fails loudly instead of drifting silently.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "technologies"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "af-technology-registry/1"
+    },
+    "technologies": {
+      "description": "Mapping form (id -> record) or array form. Both are accepted because the registry file is Lead-authored and this schema must not dictate which shape the Lead picked.",
+      "oneOf": [
+        {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "name",
+              "source_url",
+              "pinned_version",
+              "classification",
+              "code_license",
+              "model_license",
+              "dataset_license",
+              "dependency_licenses",
+              "commercial_use",
+              "redistribution",
+              "attribution",
+              "contamination_risk",
+              "supported_os",
+              "role_in_factory",
+              "canonical_output_dependency",
+              "adoption_status",
+              "evidence",
+              "last_license_review"
+            ],
+            "properties": {
+              "technology_id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+                "description": "Optional in the mapping form; when present it must equal the key it is filed under."
+              },
+              "name": {
+                "type": "string"
+              },
+              "source_url": {
+                "type": "string"
+              },
+              "pinned_version": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Commit, tag or version this record is about. null means the technology is not pinned, which is itself a fact a reviewer needs."
+              },
+              "classification": {
+                "enum": [
+                  "SOURCE_AUTHORING",
+                  "OFFLINE_VALIDATOR",
+                  "AUTOMATED_TEST",
+                  "RESEARCH_REFERENCE",
+                  "UNITY_EDITOR_TOOL",
+                  "SHIPPED_COMPONENT",
+                  "PLATFORM_REQUIRED_COMPONENT"
+                ],
+                "description": "Derived from factory.techreg.CLASSIFICATIONS. Only SHIPPED_COMPONENT travels inside an avatar; RESEARCH_REFERENCE, AUTOMATED_TEST can never be a canonical output dependency."
+              },
+              "code_license": {
+                "type": "object",
+                "title": "Code licence",
+                "description": "The licence of the software itself.",
+                "required": [
+                  "license",
+                  "status",
+                  "reviewed_by",
+                  "retrieved_utc"
+                ],
+                "properties": {
+                  "license": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "SPDX identifier where one exists, or the vendor's own name for the licence."
+                  },
+                  "status": {
+                    "enum": [
+                      "VERIFIED_PRIMARY_SOURCE",
+                      "UNVERIFIED",
+                      "UNKNOWN",
+                      "NOT_APPLICABLE"
+                    ],
+                    "description": "Derived from factory.techreg.LICENCE_STATUSES. UNVERIFIED, UNKNOWN cap adoption_status at RESEARCH and force canonical_output_dependency false."
+                  },
+                  "reviewed_by": {
+                    "type": "string",
+                    "description": "Who read it. A blank is not a review."
+                  },
+                  "retrieved_utc": {
+                    "type": "string",
+                    "description": "ISO-8601 UTC instant the source was read."
+                  },
+                  "evidence_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The primary source. Pointing a model or dataset block at a repository's top-level LICENSE/COPYING file is refused: a project licence never covers derived weights or data."
+                  },
+                  "evidence_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "A primary source read from disk rather than the web -- e.g. the licence text shipped inside a pinned build, which is stronger evidence about THAT build than the vendor's website. VERIFIED_PRIMARY_SOURCE requires this or evidence_url. Checked with the same suspicion as a URL on model and dataset blocks."
+                  },
+                  "component": {
+                    "type": "string",
+                    "description": "Only on dependency_licenses entries: the named component this licence covers. 'a dependency' is not identifiable."
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              },
+              "model_license": {
+                "type": "object",
+                "title": "Model licence",
+                "description": "The licence of trained weights. A repository's top-level licence never satisfies this block.",
+                "required": [
+                  "license",
+                  "status",
+                  "reviewed_by",
+                  "retrieved_utc"
+                ],
+                "properties": {
+                  "license": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "SPDX identifier where one exists, or the vendor's own name for the licence."
+                  },
+                  "status": {
+                    "enum": [
+                      "VERIFIED_PRIMARY_SOURCE",
+                      "UNVERIFIED",
+                      "UNKNOWN",
+                      "NOT_APPLICABLE"
+                    ],
+                    "description": "Derived from factory.techreg.LICENCE_STATUSES. UNVERIFIED, UNKNOWN cap adoption_status at RESEARCH and force canonical_output_dependency false."
+                  },
+                  "reviewed_by": {
+                    "type": "string",
+                    "description": "Who read it. A blank is not a review."
+                  },
+                  "retrieved_utc": {
+                    "type": "string",
+                    "description": "ISO-8601 UTC instant the source was read."
+                  },
+                  "evidence_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The primary source. Pointing a model or dataset block at a repository's top-level LICENSE/COPYING file is refused: a project licence never covers derived weights or data."
+                  },
+                  "evidence_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "A primary source read from disk rather than the web -- e.g. the licence text shipped inside a pinned build, which is stronger evidence about THAT build than the vendor's website. VERIFIED_PRIMARY_SOURCE requires this or evidence_url. Checked with the same suspicion as a URL on model and dataset blocks."
+                  },
+                  "component": {
+                    "type": "string",
+                    "description": "Only on dependency_licenses entries: the named component this licence covers. 'a dependency' is not identifiable."
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              },
+              "dataset_license": {
+                "type": "object",
+                "title": "Dataset licence",
+                "description": "The licence of training or reference data. A repository's top-level licence never satisfies this block.",
+                "required": [
+                  "license",
+                  "status",
+                  "reviewed_by",
+                  "retrieved_utc"
+                ],
+                "properties": {
+                  "license": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "SPDX identifier where one exists, or the vendor's own name for the licence."
+                  },
+                  "status": {
+                    "enum": [
+                      "VERIFIED_PRIMARY_SOURCE",
+                      "UNVERIFIED",
+                      "UNKNOWN",
+                      "NOT_APPLICABLE"
+                    ],
+                    "description": "Derived from factory.techreg.LICENCE_STATUSES. UNVERIFIED, UNKNOWN cap adoption_status at RESEARCH and force canonical_output_dependency false."
+                  },
+                  "reviewed_by": {
+                    "type": "string",
+                    "description": "Who read it. A blank is not a review."
+                  },
+                  "retrieved_utc": {
+                    "type": "string",
+                    "description": "ISO-8601 UTC instant the source was read."
+                  },
+                  "evidence_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The primary source. Pointing a model or dataset block at a repository's top-level LICENSE/COPYING file is refused: a project licence never covers derived weights or data."
+                  },
+                  "evidence_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "A primary source read from disk rather than the web -- e.g. the licence text shipped inside a pinned build, which is stronger evidence about THAT build than the vendor's website. VERIFIED_PRIMARY_SOURCE requires this or evidence_url. Checked with the same suspicion as a URL on model and dataset blocks."
+                  },
+                  "component": {
+                    "type": "string",
+                    "description": "Only on dependency_licenses entries: the named component this licence covers. 'a dependency' is not identifiable."
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              },
+              "dependency_licenses": {
+                "type": "array",
+                "description": "Empty means 'checked, none' -- a different claim from absent. Each entry names the component it covers.",
+                "items": {
+                  "type": "object",
+                  "title": "Dependency licence",
+                  "description": "One named dependency's licence.",
+                  "required": [
+                    "license",
+                    "status",
+                    "reviewed_by",
+                    "retrieved_utc"
+                  ],
+                  "properties": {
+                    "license": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "SPDX identifier where one exists, or the vendor's own name for the licence."
+                    },
+                    "status": {
+                      "enum": [
+                        "VERIFIED_PRIMARY_SOURCE",
+                        "UNVERIFIED",
+                        "UNKNOWN",
+                        "NOT_APPLICABLE"
+                      ],
+                      "description": "Derived from factory.techreg.LICENCE_STATUSES. UNVERIFIED, UNKNOWN cap adoption_status at RESEARCH and force canonical_output_dependency false."
+                    },
+                    "reviewed_by": {
+                      "type": "string",
+                      "description": "Who read it. A blank is not a review."
+                    },
+                    "retrieved_utc": {
+                      "type": "string",
+                      "description": "ISO-8601 UTC instant the source was read."
+                    },
+                    "evidence_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The primary source. Pointing a model or dataset block at a repository's top-level LICENSE/COPYING file is refused: a project licence never covers derived weights or data."
+                    },
+                    "evidence_path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "A primary source read from disk rather than the web -- e.g. the licence text shipped inside a pinned build, which is stronger evidence about THAT build than the vendor's website. VERIFIED_PRIMARY_SOURCE requires this or evidence_url. Checked with the same suspicion as a URL on model and dataset blocks."
+                    },
+                    "component": {
+                      "type": "string",
+                      "description": "Only on dependency_licenses entries: the named component this licence covers. 'a dependency' is not identifiable."
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "commercial_use": {
+                "enum": [
+                  "yes",
+                  "no",
+                  "QUALIFIED",
+                  "UNKNOWN"
+                ],
+                "description": "Derived from factory.techreg.COMMERCIAL_USE_VALUES."
+              },
+              "redistributed_by_us": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "Whether WE hand this to a buyer. A PLATFORM_REQUIRED_COMPONENT must assert false: that is the ground on which it escapes the canonical clearance and vendor-pin rules, and an exemption nobody asserted is a hole. Distinct from `redistribution`, which is prose about what the licence permits."
+              },
+              "redistribution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attribution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "contamination_risk": {
+                "enum": [
+                  "NONE",
+                  "LOW",
+                  "MEDIUM",
+                  "HIGH",
+                  "UNKNOWN"
+                ],
+                "description": "Derived from factory.techreg.CONTAMINATION_RISKS. HIGH, UNKNOWN block canonical output dependency."
+              },
+              "supported_os": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "role_in_factory": {
+                "type": "string"
+              },
+              "canonical_output_dependency": {
+                "type": "boolean",
+                "description": "Whether canonical output depends on this. A boolean, because a truthy string is not a decision."
+              },
+              "adoption_status": {
+                "enum": [
+                  "RESEARCH",
+                  "EVALUATING",
+                  "ACCEPTED",
+                  "REJECTED"
+                ],
+                "description": "Derived from factory.techreg.ADOPTION_STATUSES. The ladder is RESEARCH < EVALUATING < ACCEPTED; REJECTED is terminal and off the ladder."
+              },
+              "evidence": {
+                "type": "array",
+                "description": "Records supporting the claims above, e.g. VENDOR_PIN or COMMERCIAL_LICENSE_GRANT.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "where": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "retrieved_utc": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "last_license_review": {
+                "type": "string",
+                "description": "ISO-8601 date or timestamp. There is deliberately NO maximum age here: a staleness horizon is a policy value nobody has measured, and inventing one is the failure this repository keeps refusing. Re-review is triggered by change, and required again at commercial release certification."
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Prose. Checked for stale licence claims: a note naming a licence family the record does not carry is refused unless it is written as history."
+              }
+            }
+          }
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "source_url",
+              "pinned_version",
+              "classification",
+              "code_license",
+              "model_license",
+              "dataset_license",
+              "dependency_licenses",
+              "commercial_use",
+              "redistribution",
+              "attribution",
+              "contamination_risk",
+              "supported_os",
+              "role_in_factory",
+              "canonical_output_dependency",
+              "adoption_status",
+              "evidence",
+              "last_license_review"
+            ],
+            "properties": {
+              "technology_id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+                "description": "Optional in the mapping form; when present it must equal the key it is filed under."
+              },
+              "name": {
+                "type": "string"
+              },
+              "source_url": {
+                "type": "string"
+              },
+              "pinned_version": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Commit, tag or version this record is about. null means the technology is not pinned, which is itself a fact a reviewer needs."
+              },
+              "classification": {
+                "enum": [
+                  "SOURCE_AUTHORING",
+                  "OFFLINE_VALIDATOR",
+                  "AUTOMATED_TEST",
+                  "RESEARCH_REFERENCE",
+                  "UNITY_EDITOR_TOOL",
+                  "SHIPPED_COMPONENT",
+                  "PLATFORM_REQUIRED_COMPONENT"
+                ],
+                "description": "Derived from factory.techreg.CLASSIFICATIONS. Only SHIPPED_COMPONENT travels inside an avatar; RESEARCH_REFERENCE, AUTOMATED_TEST can never be a canonical output dependency."
+              },
+              "code_license": {
+                "type": "object",
+                "title": "Code licence",
+                "description": "The licence of the software itself.",
+                "required": [
+                  "license",
+                  "status",
+                  "reviewed_by",
+                  "retrieved_utc"
+                ],
+                "properties": {
+                  "license": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "SPDX identifier where one exists, or the vendor's own name for the licence."
+                  },
+                  "status": {
+                    "enum": [
+                      "VERIFIED_PRIMARY_SOURCE",
+                      "UNVERIFIED",
+                      "UNKNOWN",
+                      "NOT_APPLICABLE"
+                    ],
+                    "description": "Derived from factory.techreg.LICENCE_STATUSES. UNVERIFIED, UNKNOWN cap adoption_status at RESEARCH and force canonical_output_dependency false."
+                  },
+                  "reviewed_by": {
+                    "type": "string",
+                    "description": "Who read it. A blank is not a review."
+                  },
+                  "retrieved_utc": {
+                    "type": "string",
+                    "description": "ISO-8601 UTC instant the source was read."
+                  },
+                  "evidence_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The primary source. Pointing a model or dataset block at a repository's top-level LICENSE/COPYING file is refused: a project licence never covers derived weights or data."
+                  },
+                  "evidence_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "A primary source read from disk rather than the web -- e.g. the licence text shipped inside a pinned build, which is stronger evidence about THAT build than the vendor's website. VERIFIED_PRIMARY_SOURCE requires this or evidence_url. Checked with the same suspicion as a URL on model and dataset blocks."
+                  },
+                  "component": {
+                    "type": "string",
+                    "description": "Only on dependency_licenses entries: the named component this licence covers. 'a dependency' is not identifiable."
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              },
+              "model_license": {
+                "type": "object",
+                "title": "Model licence",
+                "description": "The licence of trained weights. A repository's top-level licence never satisfies this block.",
+                "required": [
+                  "license",
+                  "status",
+                  "reviewed_by",
+                  "retrieved_utc"
+                ],
+                "properties": {
+                  "license": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "SPDX identifier where one exists, or the vendor's own name for the licence."
+                  },
+                  "status": {
+                    "enum": [
+                      "VERIFIED_PRIMARY_SOURCE",
+                      "UNVERIFIED",
+                      "UNKNOWN",
+                      "NOT_APPLICABLE"
+                    ],
+                    "description": "Derived from factory.techreg.LICENCE_STATUSES. UNVERIFIED, UNKNOWN cap adoption_status at RESEARCH and force canonical_output_dependency false."
+                  },
+                  "reviewed_by": {
+                    "type": "string",
+                    "description": "Who read it. A blank is not a review."
+                  },
+                  "retrieved_utc": {
+                    "type": "string",
+                    "description": "ISO-8601 UTC instant the source was read."
+                  },
+                  "evidence_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The primary source. Pointing a model or dataset block at a repository's top-level LICENSE/COPYING file is refused: a project licence never covers derived weights or data."
+                  },
+                  "evidence_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "A primary source read from disk rather than the web -- e.g. the licence text shipped inside a pinned build, which is stronger evidence about THAT build than the vendor's website. VERIFIED_PRIMARY_SOURCE requires this or evidence_url. Checked with the same suspicion as a URL on model and dataset blocks."
+                  },
+                  "component": {
+                    "type": "string",
+                    "description": "Only on dependency_licenses entries: the named component this licence covers. 'a dependency' is not identifiable."
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              },
+              "dataset_license": {
+                "type": "object",
+                "title": "Dataset licence",
+                "description": "The licence of training or reference data. A repository's top-level licence never satisfies this block.",
+                "required": [
+                  "license",
+                  "status",
+                  "reviewed_by",
+                  "retrieved_utc"
+                ],
+                "properties": {
+                  "license": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "SPDX identifier where one exists, or the vendor's own name for the licence."
+                  },
+                  "status": {
+                    "enum": [
+                      "VERIFIED_PRIMARY_SOURCE",
+                      "UNVERIFIED",
+                      "UNKNOWN",
+                      "NOT_APPLICABLE"
+                    ],
+                    "description": "Derived from factory.techreg.LICENCE_STATUSES. UNVERIFIED, UNKNOWN cap adoption_status at RESEARCH and force canonical_output_dependency false."
+                  },
+                  "reviewed_by": {
+                    "type": "string",
+                    "description": "Who read it. A blank is not a review."
+                  },
+                  "retrieved_utc": {
+                    "type": "string",
+                    "description": "ISO-8601 UTC instant the source was read."
+                  },
+                  "evidence_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The primary source. Pointing a model or dataset block at a repository's top-level LICENSE/COPYING file is refused: a project licence never covers derived weights or data."
+                  },
+                  "evidence_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "A primary source read from disk rather than the web -- e.g. the licence text shipped inside a pinned build, which is stronger evidence about THAT build than the vendor's website. VERIFIED_PRIMARY_SOURCE requires this or evidence_url. Checked with the same suspicion as a URL on model and dataset blocks."
+                  },
+                  "component": {
+                    "type": "string",
+                    "description": "Only on dependency_licenses entries: the named component this licence covers. 'a dependency' is not identifiable."
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              },
+              "dependency_licenses": {
+                "type": "array",
+                "description": "Empty means 'checked, none' -- a different claim from absent. Each entry names the component it covers.",
+                "items": {
+                  "type": "object",
+                  "title": "Dependency licence",
+                  "description": "One named dependency's licence.",
+                  "required": [
+                    "license",
+                    "status",
+                    "reviewed_by",
+                    "retrieved_utc"
+                  ],
+                  "properties": {
+                    "license": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "SPDX identifier where one exists, or the vendor's own name for the licence."
+                    },
+                    "status": {
+                      "enum": [
+                        "VERIFIED_PRIMARY_SOURCE",
+                        "UNVERIFIED",
+                        "UNKNOWN",
+                        "NOT_APPLICABLE"
+                      ],
+                      "description": "Derived from factory.techreg.LICENCE_STATUSES. UNVERIFIED, UNKNOWN cap adoption_status at RESEARCH and force canonical_output_dependency false."
+                    },
+                    "reviewed_by": {
+                      "type": "string",
+                      "description": "Who read it. A blank is not a review."
+                    },
+                    "retrieved_utc": {
+                      "type": "string",
+                      "description": "ISO-8601 UTC instant the source was read."
+                    },
+                    "evidence_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The primary source. Pointing a model or dataset block at a repository's top-level LICENSE/COPYING file is refused: a project licence never covers derived weights or data."
+                    },
+                    "evidence_path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "A primary source read from disk rather than the web -- e.g. the licence text shipped inside a pinned build, which is stronger evidence about THAT build than the vendor's website. VERIFIED_PRIMARY_SOURCE requires this or evidence_url. Checked with the same suspicion as a URL on model and dataset blocks."
+                    },
+                    "component": {
+                      "type": "string",
+                      "description": "Only on dependency_licenses entries: the named component this licence covers. 'a dependency' is not identifiable."
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "commercial_use": {
+                "enum": [
+                  "yes",
+                  "no",
+                  "QUALIFIED",
+                  "UNKNOWN"
+                ],
+                "description": "Derived from factory.techreg.COMMERCIAL_USE_VALUES."
+              },
+              "redistributed_by_us": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "Whether WE hand this to a buyer. A PLATFORM_REQUIRED_COMPONENT must assert false: that is the ground on which it escapes the canonical clearance and vendor-pin rules, and an exemption nobody asserted is a hole. Distinct from `redistribution`, which is prose about what the licence permits."
+              },
+              "redistribution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attribution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "contamination_risk": {
+                "enum": [
+                  "NONE",
+                  "LOW",
+                  "MEDIUM",
+                  "HIGH",
+                  "UNKNOWN"
+                ],
+                "description": "Derived from factory.techreg.CONTAMINATION_RISKS. HIGH, UNKNOWN block canonical output dependency."
+              },
+              "supported_os": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "role_in_factory": {
+                "type": "string"
+              },
+              "canonical_output_dependency": {
+                "type": "boolean",
+                "description": "Whether canonical output depends on this. A boolean, because a truthy string is not a decision."
+              },
+              "adoption_status": {
+                "enum": [
+                  "RESEARCH",
+                  "EVALUATING",
+                  "ACCEPTED",
+                  "REJECTED"
+                ],
+                "description": "Derived from factory.techreg.ADOPTION_STATUSES. The ladder is RESEARCH < EVALUATING < ACCEPTED; REJECTED is terminal and off the ladder."
+              },
+              "evidence": {
+                "type": "array",
+                "description": "Records supporting the claims above, e.g. VENDOR_PIN or COMMERCIAL_LICENSE_GRANT.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "where": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "retrieved_utc": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "last_license_review": {
+                "type": "string",
+                "description": "ISO-8601 date or timestamp. There is deliberately NO maximum age here: a staleness horizon is a policy value nobody has measured, and inventing one is the failure this repository keeps refusing. Re-review is triggered by change, and required again at commercial release certification."
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Prose. Checked for stale licence claims: a note naming a licence family the record does not carry is refused unless it is written as history."
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

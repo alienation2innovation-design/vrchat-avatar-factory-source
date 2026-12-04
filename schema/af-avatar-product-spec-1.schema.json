@@ -1,0 +1,467 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barrios-a2i.local/schema/af-avatar-product-spec-1.schema.json",
+  "title": "AF Avatar Product Spec 1",
+  "description": "WHAT AN AVATAR IS AS A PRODUCT, derived from a canon record and authored before any geometry exists. This is deliberately NOT `avatar-spec-0.2.x`: that schema is the deterministic INPUT to the procedural body builder and accepts no features, no rig, no platform and no companion. A flagship avatar is a product with two platform editions, a feature ladder, a state machine, a build order and a QA matrix, and none of that fits a generator input. It is also not `avatar-build-manifest`, which describes a build that has already happened. This schema covers the gap between a canon record and a build. THREE RULES IT ENFORCES MECHANICALLY, because each one has a known failure mode in this repository. (1) FOUR DIGITS: `hands.digit_count` is a const and the digit names are a const array, so the factory-wide product decision recorded in `tests/unit/motion/test_four_digit_invariant.py` cannot be undone by authoring a new avatar that quietly specifies five. (2) AN OPEN OWNER DECISION IS NAMED, NOT DEFAULTED: any part of the spec that depends on a decision the owner has not made carries `blocked_on`, and every id it names must exist in `blocked_decisions`. A spec that silently picked a plausible default would look finished and be wrong, and the wrongness would surface as reauthored geometry. (3) A PLATFORM BUDGET CARRIES ITS CITATION AND ITS CLASS: every row in a platform profile names the `contracts/vrchat/rules-*.json` rule id it came from, the confidence class of that row, and whether it may be reported as a published VRChat limit -- the same discipline `factory/vrchat/quest_budget.py:compliance_claim` enforces at runtime, because an ENGINEERING_POLICY or DERIVED row is OUR target or OUR conclusion and reporting one as VRChat's rule would launder it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "spec_id",
+    "avatar_id",
+    "version",
+    "status",
+    "canon",
+    "identity",
+    "blocked_decisions",
+    "body",
+    "hands",
+    "rig",
+    "face",
+    "features",
+    "platform_profiles",
+    "build_dag",
+    "qa_matrix"
+  ],
+  "properties": {
+    "schema": {"const": "af-avatar-product-spec/1"},
+    "spec_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"},
+    "avatar_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "title": {"type": "string"},
+    "status": {
+      "enum": ["AUTHORED_NOT_BUILT", "IN_BUILD", "BUILT", "SUPERSEDED"],
+      "description": "AUTHORED_NOT_BUILT is the honest state of a spec written from reference sheets. It is not a draft: it is a finished specification of an unbuilt thing."
+    },
+    "canon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["brief", "reference_manifest", "reference_generation", "authority"],
+      "description": "WHICH canon this spec was derived from, by id and by digest. A spec that named no generation could not be shown stale when a sheet is re-rendered.",
+      "properties": {
+        "brief": {"type": "string", "minLength": 1},
+        "reference_manifest": {"type": "string", "minLength": 1},
+        "reference_generation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "digest", "file_count"],
+          "properties": {
+            "id": {"type": "string", "minLength": 1},
+            "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "file_count": {"type": "integer", "minimum": 1}
+          }
+        },
+        "authority": {
+          "type": "object",
+          "additionalProperties": {"type": "string", "minLength": 1},
+          "description": "question -> the sheet that answers it, copied from the reference manifest's own authority block so a reader of this file alone can see which sheet ruled."
+        },
+        "barred_from_geometry": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "description": "Sheets that are effects language only and may never drive geometry."
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "species", "role", "palette"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "kana": {"type": "string"},
+        "species": {"type": "string", "minLength": 1},
+        "role": {"type": "string", "minLength": 1},
+        "alignment": {"type": "string"},
+        "domain": {"type": "string"},
+        "signature": {"type": "string"},
+        "tagline": {"type": "string"},
+        "archetype": {"type": "string"},
+        "personality": {"type": "array", "items": {"type": "string"}},
+        "palette": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "hex"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "hex": {"type": "string", "pattern": "^#[0-9A-F]{6}$"},
+              "role": {"type": "string"},
+              "may_vary": {
+                "type": "boolean",
+                "description": "false pins the value against the colour-variation feature. A SIGNATURE colour a recolour menu could change is not a signature."
+              }
+            }
+          }
+        }
+      }
+    },
+    "blocked_decisions": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "question", "owner", "status", "blocks", "why_not_defaulted"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^GD-[A-Z]+-[0-9]+$"},
+          "question": {"type": "string", "minLength": 10},
+          "evidence": {"type": "array", "items": {"type": "string"}},
+          "owner": {"type": "string", "minLength": 1},
+          "status": {"enum": ["OPEN", "DECIDED"]},
+          "decision": {"type": "string"},
+          "decided_utc": {"type": "string"},
+          "blocks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "minLength": 1},
+            "description": "Spec paths this decision holds up. A decision that blocks nothing is a question, not a blocker."
+          },
+          "why_not_defaulted": {"type": "string", "minLength": 20}
+        }
+      }
+    },
+    "ambiguities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "what", "why_it_matters", "working_reading"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Z0-9-]+$"},
+          "what": {"type": "string", "minLength": 10},
+          "why_it_matters": {"type": "string", "minLength": 10},
+          "working_reading": {"type": "string", "minLength": 5},
+          "found_by": {"type": "string"}
+        }
+      }
+    },
+    "body": {"$ref": "#/$defs/component_block"},
+    "head": {"$ref": "#/$defs/component_block"},
+    "crown": {"$ref": "#/$defs/component_block"},
+    "tail": {"$ref": "#/$defs/component_block"},
+    "hair": {"$ref": "#/$defs/component_block"},
+    "garments": {"$ref": "#/$defs/component_block"},
+    "boots": {"$ref": "#/$defs/component_block"},
+    "accessories": {"$ref": "#/$defs/component_block"},
+    "materials": {"$ref": "#/$defs/component_block"},
+    "hands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["digit_count", "digits", "joints", "source_of_truth", "unmapped_humanoid_slots"],
+      "description": "THE FACTORY INVARIANT, restated where a product spec can be checked against it. Four digits per hand: one opposable thumb plus exactly three fingers, never a fifth, Ring always empty.",
+      "properties": {
+        "digit_count": {"const": 4},
+        "digits": {"const": ["Thumb", "Index", "Middle", "Little"]},
+        "joints": {"const": ["Proximal", "Intermediate", "Distal"]},
+        "thumb_opposable": {"type": "boolean"},
+        "unmapped_humanoid_slots": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^(Left|Right)Ring(Proximal|Intermediate|Distal)$"}
+        },
+        "source_of_truth": {
+          "type": "string",
+          "minLength": 10,
+          "description": "WHERE the digit count came from. On an avatar whose canon says nothing about hands this must name the factory invariant rather than a reference sheet, so no later reader mistakes it for a drawing."
+        },
+        "hand_contract": {"type": "string"},
+        "anatomy_contract": {"type": "string"},
+        "fingertips": {"type": "string"},
+        "notes": {"type": "string"}
+      }
+    },
+    "rig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["animation_type", "core_skeleton", "auxiliary_chains"],
+      "properties": {
+        "animation_type": {"const": "Humanoid"},
+        "core_skeleton": {"type": "string", "minLength": 1},
+        "core_bone_count": {"type": "integer", "minimum": 1},
+        "rest_pose": {"enum": ["t_pose", "a_pose", "relaxed"]},
+        "motion_archetype": {"type": "string"},
+        "stature": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["datum", "excludes", "why"],
+          "properties": {
+            "datum": {"enum": ["crown", "mesh_top", "bone"]},
+            "excludes": {"type": "array", "items": {"type": "string"}},
+            "target_m": {"type": "number", "exclusiveMinimum": 0},
+            "heads_tall": {"type": "number", "exclusiveMinimum": 0},
+            "measured": {"type": "boolean"},
+            "blocked_on": {"$ref": "#/$defs/blocked_on"},
+            "why": {"type": "string", "minLength": 10}
+          }
+        },
+        "auxiliary_chains": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chain_id", "root", "purpose", "physics"],
+            "properties": {
+              "chain_id": {"type": "string", "minLength": 1},
+              "root": {"type": "string", "minLength": 1},
+              "purpose": {"type": "string", "minLength": 1},
+              "bone_count_pc": {"type": ["integer", "null"], "minimum": 0},
+              "bone_count_quest": {"type": ["integer", "null"], "minimum": 0},
+              "physics": {"enum": ["physbone", "animated", "static", "constraint"]},
+              "blocked_on": {"$ref": "#/$defs/blocked_on"},
+              "notes": {"type": "string"}
+            }
+          }
+        },
+        "notes": {"type": "string"}
+      }
+    },
+    "face": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visemes", "blink", "eye_tracking"],
+      "properties": {
+        "visemes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "count", "names"],
+          "properties": {
+            "mode": {"type": "string"},
+            "count": {"type": "integer", "minimum": 0},
+            "names": {"type": "array", "items": {"type": "string"}},
+            "platforms": {"type": "array", "items": {"enum": ["pc", "quest"]}}
+          }
+        },
+        "blink": {"type": "object"},
+        "brows": {"type": "object"},
+        "eye_tracking": {"type": "object"},
+        "vrcft_arkit": {"type": "object"},
+        "notes": {"type": "string"}
+      }
+    },
+    "void_systems": {"type": "object"},
+    "companion": {"type": "object"},
+    "features": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["feature_id", "name", "bucket", "platforms", "why"],
+        "properties": {
+          "feature_id": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]{1,40}$"},
+          "name": {"type": "string", "minLength": 1},
+          "bucket": {
+            "enum": ["SHIP_V1", "POST_LAUNCH_V1_1", "FUTURE"],
+            "description": "Every feature is in exactly one bucket. There is no unsorted state, because an unsorted feature is one nobody has decided to build."
+          },
+          "platforms": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"enum": ["pc", "quest"]}
+          },
+          "quest_differs_by_design": {
+            "type": "string",
+            "description": "Present when the mobile edition implements this feature DIFFERENTLY rather than not at all. Absence means the two editions implement it the same way."
+          },
+          "identity_critical": {
+            "type": "boolean",
+            "description": "true when removing or degrading this feature changes whether the avatar reads as itself. An identity-critical feature is never quietly demoted to make a budget; that is a product decision for the owner."
+          },
+          "blocked_on": {"$ref": "#/$defs/blocked_on"},
+          "depends_on": {"type": "array", "items": {"type": "string"}},
+          "why": {"type": "string", "minLength": 10}
+        }
+      }
+    },
+    "platform_profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pc", "quest"],
+      "description": "Both editions are specified. The mobile edition is DESIGNED, not subtracted: its differences are decisions with reasons, not a list of removals.",
+      "properties": {
+        "pc": {"$ref": "#/$defs/platform_profile"},
+        "quest": {"$ref": "#/$defs/platform_profile"}
+      }
+    },
+    "build_dag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes"],
+      "properties": {
+        "director_workflow": {"type": "string"},
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["node_id", "produces", "depends_on"],
+            "properties": {
+              "node_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_]{1,48}$"},
+              "produces": {"type": "string", "minLength": 1},
+              "depends_on": {"type": "array", "items": {"type": "string"}},
+              "director_step": {"type": ["integer", "null"], "minimum": 1, "maximum": 7},
+              "blocked_on": {"$ref": "#/$defs/blocked_on"},
+              "gate": {"type": "string"},
+              "notes": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "qa_matrix": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check_id", "what", "platforms", "method", "blocking"],
+        "properties": {
+          "check_id": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]{1,40}$"},
+          "what": {"type": "string", "minLength": 5},
+          "from_director_qa": {
+            "type": "boolean",
+            "description": "true when this row is one of the seven QA items the build-spec sheet names."
+          },
+          "platforms": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"enum": ["pc", "quest"]}
+          },
+          "method": {"type": "string", "minLength": 5},
+          "evidence": {"type": "string"},
+          "blocking": {
+            "type": "boolean",
+            "description": "true when a failure refuses the release. UNMEASURED is never a pass on a blocking row."
+          },
+          "blocked_on": {"$ref": "#/$defs/blocked_on"}
+        }
+      }
+    },
+    "out_of_scope": {"type": "array", "items": {"type": "string"}},
+    "notes": {"type": "string"}
+  },
+  "$defs": {
+    "blocked_on": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^GD-[A-Z]+-[0-9]+$"},
+      "description": "Owner-decision ids this item waits on. Every id must appear in `blocked_decisions`; the cross-reference itself is asserted by a test, because JSON Schema cannot express it."
+    },
+    "component_block": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "A body or costume component. Deliberately open: the vocabulary a tail needs is not the vocabulary a coat needs, and forcing one shape on both would either be empty or be a lie. What is NOT open is `blocked_on`, which is validated wherever it appears.",
+      "properties": {
+        "blocked_on": {"$ref": "#/$defs/blocked_on"}
+      }
+    },
+    "budget_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "target", "rule_id", "confidence", "citable_as_vrchat_limit"],
+      "description": "A ceiling AND where it came from. A bare number here would be the folklore `factory/vrchat/rules.py` exists to replace.",
+      "properties": {
+        "metric": {"type": "string", "minLength": 1},
+        "target": {"type": ["number", "string", "null"]},
+        "unit": {"type": "string"},
+        "rule_id": {"type": "string", "minLength": 1},
+        "confidence": {
+          "enum": ["OFFICIAL", "DERIVED", "COMMUNITY", "UNVERIFIED", "ENGINEERING_POLICY"]
+        },
+        "citable_as_vrchat_limit": {
+          "type": "boolean",
+          "description": "true ONLY for OFFICIAL rows. A test asserts the implication, so a mislabelled row is a failure rather than a claim."
+        },
+        "why": {"type": "string"}
+      }
+    },
+    "platform_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform", "rank_target", "rank_target_class", "budgets", "shaders"],
+      "properties": {
+        "platform": {"enum": ["Windows", "Android"]},
+        "edition": {"type": "string"},
+        "blocked_on": {"$ref": "#/$defs/blocked_on"},
+        "rank_target": {"enum": ["Excellent", "Good", "Medium", "Poor", "Very Poor"]},
+        "rank_target_class": {
+          "const": "ENGINEERING_POLICY",
+          "description": "A rank target is ALWAYS this project's choice. VRChat publishes a rank ladder and a minimum displayed rank; it does not publish a required rank, and no page publishes a hard triangle, material or mesh limit for an avatar upload. Hard-coding this const is what stops a rank target being reported as a VRChat rule."
+        },
+        "rank_is_not_an_upload_block": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule_id", "confidence", "what_it_actually_costs"],
+          "properties": {
+            "rule_id": {"type": "string"},
+            "confidence": {"type": "string"},
+            "what_it_actually_costs": {"type": "string", "minLength": 20}
+          }
+        },
+        "budgets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/budget_row"}
+        },
+        "shaders": {"type": "array", "items": {"type": "string"}},
+        "forbidden_components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["component", "rule_id"],
+            "properties": {
+              "component": {"type": "string"},
+              "rule_id": {"type": "string"},
+              "confidence": {"type": "string"},
+              "kairo_consequence": {"type": "string"}
+            }
+          }
+        },
+        "by_design_differences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "what", "why", "identity_preserved_by"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]{1,40}$"},
+              "what": {"type": "string", "minLength": 10},
+              "why": {"type": "string", "minLength": 10},
+              "identity_preserved_by": {
+                "type": "string",
+                "minLength": 10,
+                "description": "How the mobile edition still reads as this character. A difference with no answer here is a subtraction wearing a design word."
+              },
+              "rule_ids": {"type": "array", "items": {"type": "string"}},
+              "blocked_on": {"$ref": "#/$defs/blocked_on"}
+            }
+          }
+        },
+        "cross_platform_rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule_id", "what"],
+            "properties": {
+              "rule_id": {"type": "string"},
+              "what": {"type": "string"},
+              "confidence": {"type": "string"}
+            }
+          }
+        },
+        "notes": {"type": "string"}
+      }
+    }
+  }
+}

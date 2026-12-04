@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "af-dcc-exchange-1",
+  "title": "External DCC exchange manifest",
+  "description": "One declared operation handed to one external application. Append-only. Every file is bound by digest and byte count, and every path is repository-relative so a package cannot reach outside the tree it declares.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "operation_id",
+    "avatar_id",
+    "mission_id",
+    "lineage_id",
+    "candidate_id",
+    "parent_candidate_sha256",
+    "coordinate_frame",
+    "units",
+    "tool_capability",
+    "tool_version_required",
+    "permitted_changes",
+    "frozen_properties",
+    "artifacts",
+    "review_images"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-dcc-exchange/1"
+    },
+    "operation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "avatar_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mission_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lineage_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parent_candidate_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "coordinate_frame": {
+      "type": "string",
+      "minLength": 1
+    },
+    "units": {
+      "enum": [
+        "METERS",
+        "CENTIMETERS"
+      ]
+    },
+    "tool_capability": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tool_version_required": {
+      "type": "string",
+      "minLength": 1
+    },
+    "permitted_changes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "frozen_properties": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "review_images": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

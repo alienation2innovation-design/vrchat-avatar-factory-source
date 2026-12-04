@@ -1,0 +1,631 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-region-connector-1",
+  "title": "Canonical region connector",
+  "description": "The interface a replaceable region must terminate in. Derived FROM the current body; never negotiated with the replacement part. Gary's direction of 2026-09-09: the body creates the canonical interface and every replacement terminates in an exact derived copy of it.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "connector_id",
+    "avatar",
+    "source_body",
+    "region",
+    "side",
+    "bones",
+    "frame",
+    "seam_loop",
+    "dimensions",
+    "collar",
+    "transition_mask",
+    "protected",
+    "materials",
+    "uv",
+    "tolerances",
+    "content_digest"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "af-region-connector-1"
+    },
+    "connector_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]{2,95}$",
+      "description": "Avatar-specific AND revision-specific. Reuse requires proven compatibility, never name similarity."
+    },
+    "notes": {
+      "type": "string"
+    },
+    "avatar": {
+      "type": "object",
+      "required": [
+        "id",
+        "lineage"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lineage": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "source_body": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "mesh_name"
+      ],
+      "additionalProperties": false,
+      "description": "The EXACT body candidate this was derived from. A connector whose digest no longer matches the body it claims is stale and refuses assembly.",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "mesh_name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "region": {
+      "type": "string",
+      "minLength": 1
+    },
+    "side": {
+      "enum": [
+        "left",
+        "right",
+        "centre"
+      ]
+    },
+    "bones": {
+      "type": "object",
+      "required": [
+        "parent",
+        "child"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "parent": {
+          "type": "string",
+          "minLength": 1
+        },
+        "child": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": [
+        "origin",
+        "normal",
+        "tangent_u",
+        "tangent_v",
+        "bone_relative",
+        "anatomy"
+      ],
+      "additionalProperties": false,
+      "description": "The connector-local coordinate frame. Bone-relative, so it survives the body moving in world space.",
+      "properties": {
+        "origin": {
+          "$ref": "#/definitions/vec3"
+        },
+        "normal": {
+          "$ref": "#/definitions/vec3",
+          "description": "+distal, away from the body core"
+        },
+        "tangent_u": {
+          "$ref": "#/definitions/vec3"
+        },
+        "tangent_v": {
+          "$ref": "#/definitions/vec3"
+        },
+        "bone_relative": {
+          "type": "object",
+          "required": [
+            "bone",
+            "station_m",
+            "axis"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "bone": {
+              "type": "string",
+              "minLength": 1
+            },
+            "station_m": {
+              "type": "number"
+            },
+            "axis": {
+              "$ref": "#/definitions/vec3"
+            },
+            "why_this_station": {
+              "type": "string"
+            }
+          }
+        },
+        "anatomy": {
+          "type": "object",
+          "description": "Directions the BODY declares, perpendicular to the cut, so the replacement's roll about the limb axis is canonical rather than arbitrary. Aligning the axis alone leaves the palm free to face anywhere with nothing measuring it. `palm_normal` is the ROLL REFERENCE: the body hand's own palm normal, measured on the mesh before the cut by the same instrument the assembler applies to the part. `thumb`/`middle` are bone directions kept as a record; on this body Hand->ThumbProximal is a shared metacarpal-row offset, not a thumb direction, and rolling to it turned the palm +63/-54 deg from the body's own hand.",
+          "properties": {
+            "why": {
+              "type": "string"
+            },
+            "thumb": {
+              "$ref": "#/definitions/direction"
+            },
+            "middle": {
+              "$ref": "#/definitions/direction"
+            },
+            "palm_normal": {
+              "$ref": "#/definitions/palm_normal"
+            }
+          }
+        }
+      }
+    },
+    "seam_loop": {
+      "type": "object",
+      "required": [
+        "vertex_count",
+        "winding",
+        "anchor",
+        "local_coordinates",
+        "world_coordinates",
+        "normals",
+        "tangents"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "vertex_count": {
+          "type": "integer",
+          "minimum": 3
+        },
+        "winding": {
+          "type": "object",
+          "required": [
+            "outward_follows_stored_order",
+            "signed_area_mm2"
+          ],
+          "additionalProperties": false,
+          "description": "BOTH sides store the SAME ordered coordinates, so vertex i coincides with vertex i. What must be COMPLEMENTARY is whether each side's outward-facing surface runs with that stored order or against it -- the arm's distal opening and the hand's proximal opening face opposite ways along the limb axis. Storing the part's loop in reversed ORDER instead would put vertex i opposite vertex n-i and twist the seam by half a turn.",
+          "properties": {
+            "outward_follows_stored_order": {
+              "type": "boolean"
+            },
+            "signed_area_mm2": {
+              "type": "number"
+            }
+          }
+        },
+        "anchor": {
+          "type": "object",
+          "required": [
+            "rule",
+            "local"
+          ],
+          "additionalProperties": false,
+          "description": "Vertex zero. A shifted anchor rotates every correspondence by a constant and still passes a count check, so the rule must be geometric and reproducible rather than 'whichever vertex the iterator reached first'.",
+          "properties": {
+            "rule": {
+              "type": "string",
+              "minLength": 1
+            },
+            "local": {
+              "$ref": "#/definitions/vec3"
+            },
+            "source_vertex_index": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "local_coordinates": {
+          "$ref": "#/definitions/vec3list"
+        },
+        "world_coordinates": {
+          "$ref": "#/definitions/vec3list"
+        },
+        "normals": {
+          "$ref": "#/definitions/vec3list"
+        },
+        "tangents": {
+          "$ref": "#/definitions/vec3list"
+        },
+        "uvs": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "weights": {
+          "type": "array",
+          "description": "Per seam vertex, bone name -> weight. These must sum to 1 within tolerance; a seam that is missing or unnormalised is a deformation crease waiting to happen.",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        },
+        "shape_key_participation": {
+          "type": "object",
+          "description": "Which shape keys move seam vertices, and by how much. A connector that silently drops shape-key participation ships a hand that cannot express.",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "dimensions": {
+      "type": "object",
+      "required": [
+        "circumference_mm",
+        "principal_mm"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "circumference_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "area_mm2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "principal_mm": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "collar": {
+      "type": "object",
+      "required": [
+        "overlap_depth_mm",
+        "rings",
+        "ring_spacing_mm"
+      ],
+      "additionalProperties": false,
+      "description": "The standard socket collar extending away from the canonical seam. It provides predictable topology and deformation loops. Clothing may conceal it; concealment is never the connection.",
+      "properties": {
+        "overlap_depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rings": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ring_spacing_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "concealed_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "structurally_valid_without_concealment": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition_mask": {
+      "type": "object",
+      "required": [
+        "from_station_m",
+        "to_station_m"
+      ],
+      "additionalProperties": false,
+      "description": "The ONLY span in which the replacement may be reshaped.",
+      "properties": {
+        "from_station_m": {
+          "type": "number"
+        },
+        "to_station_m": {
+          "type": "number"
+        }
+      }
+    },
+    "protected": {
+      "type": "object",
+      "required": [
+        "body_side",
+        "part_side"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "body_side": {
+          "type": "string",
+          "minLength": 1
+        },
+        "part_side": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "materials": {
+      "type": "object",
+      "required": [
+        "slots",
+        "seam_material"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "seam_material": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "uv": {
+      "type": "object",
+      "required": [
+        "texel_density_target_px_per_m"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "texel_density_target_px_per_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "seam_is_a_uv_seam": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tolerances": {
+      "type": "object",
+      "required": [
+        "position_mm",
+        "normal_deg",
+        "weight"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "position_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "normal_deg": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "uv": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "weight": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "content_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "definitions": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "vec3list": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3
+      }
+    },
+    "direction": {
+      "type": "object",
+      "required": [
+        "bone",
+        "direction_world",
+        "direction_local_uv"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "bone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction_world": {
+          "$ref": "#/definitions/vec3"
+        },
+        "direction_local_uv": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "vec2": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "palm_normal": {
+      "type": "object",
+      "description": "The body hand's palm normal: whole-hand PCA minor axis of every vertex distal of the child bone's head, signed palmar by claw curl, with its alternative-instrument band and the mesh thumb-split direction for the chirality check. A hand whose palm normal cannot be measured has no connector; nothing here is a default.",
+      "required": [
+        "instrument",
+        "vertices",
+        "station_from_m",
+        "direction_world",
+        "direction_local_uv",
+        "uv_angle_deg",
+        "axis_component",
+        "flatness_ratio_s2_over_s1",
+        "sign",
+        "band_deg",
+        "alternatives_uv_angle_deg",
+        "thumb_split"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "instrument": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vertices": {
+          "type": "integer",
+          "minimum": 50
+        },
+        "station_from_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "direction_world": {
+          "$ref": "#/definitions/vec3",
+          "description": "unit, perpendicular to the cut (frame.normal projected out), signed PALMAR"
+        },
+        "direction_local_uv": {
+          "$ref": "#/definitions/vec2"
+        },
+        "uv_angle_deg": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "axis_component": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "of the raw minor axis along the limb axis; near 0 on a well-conditioned hand"
+        },
+        "flatness_ratio_s2_over_s1": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sign": {
+          "type": "object",
+          "required": [
+            "rule",
+            "claw_curl_mm",
+            "checks"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "rule": {
+              "type": "string",
+              "minLength": 1
+            },
+            "claw_curl_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "the electing magnitude; a curl below the instrument's floor never reaches a connector because the extractor refuses"
+            },
+            "checks": {
+              "type": "object",
+              "additionalProperties": {
+                "enum": [
+                  "AGREES",
+                  "UNINFORMATIVE_BELOW_FLOOR",
+                  "NOT_MEASURED"
+                ]
+              },
+              "description": "DISAGREES is not a value a connector can carry: a disputed sign refuses at extraction"
+            }
+          }
+        },
+        "band_deg": {
+          "type": "number",
+          "minimum": 0,
+          "description": "largest wrapped difference between the primary and any alternative instrument (palm-slab PCA, finger-row normal, dorsum plane); the stated uncertainty of the roll reference"
+        },
+        "alternatives_uv_angle_deg": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "minProperties": 1
+        },
+        "thumb_split": {
+          "type": "object",
+          "required": [
+            "direction_world",
+            "direction_local_uv",
+            "uv_angle_deg",
+            "station_mm"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "direction_world": {
+              "$ref": "#/definitions/vec3"
+            },
+            "direction_local_uv": {
+              "$ref": "#/definitions/vec2"
+            },
+            "uv_angle_deg": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "station_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "description": "the body hand's OWN thumb by the partaxis rule (first two-contour station distal of the child bone head), kept for the assembler's chirality check; not the roll reference"
+        }
+      }
+    }
+  }
+}

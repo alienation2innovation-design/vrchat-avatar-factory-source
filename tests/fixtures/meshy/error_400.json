@@ -1,0 +1,3 @@
+{
+  "message": "Invalid request: image_urls must contain between 1 and 4 images."
+}

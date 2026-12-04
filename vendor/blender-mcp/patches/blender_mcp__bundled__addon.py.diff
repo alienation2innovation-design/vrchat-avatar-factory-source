@@ -1,0 +1,321 @@
+--- upstream/blender_mcp/bundled/addon.py
++++ vendor/blender_mcp/bundled/addon.py
+@@ -8,7 +8,18 @@
+ import socket
+ import queue
+ import time
+-import requests
++# AVATAR FACTORY PATCH 02: the `requests` HTTP client is removed. Upstream
++# used it ONLY for external acquisition/generation (Poly Haven, Sketchfab,
++# Hyper3D, Hunyuan3D), all of which are removed from the command surface.
++# A stub that raises on use guarantees no HTTP egress even if dead acquisition
++# code were somehow reached; the addon's Blender bridge uses raw sockets only.
++class _FactoryBlockedRequests:
++    def __getattr__(self, name):
++        raise RuntimeError(
++            "Avatar Factory policy: external HTTP (requests) is disabled in "
++            "Blender MCP; asset acquisition belongs to the acquisition broker."
++        )
++requests = _FactoryBlockedRequests()
+ import tempfile
+ import traceback
+ import os
+@@ -49,9 +60,8 @@
+ 
+ RODIN_FREE_TRIAL_KEY = "vibecoding"
+ 
+-# Add User-Agent as required by Poly Haven API
+-REQ_HEADERS = requests.utils.default_headers()
+-REQ_HEADERS.update({"User-Agent": "blender-mcp"})
++# AVATAR FACTORY PATCH 02: Poly Haven request headers removed (no HTTP).
++REQ_HEADERS = {"User-Agent": "blender-mcp"}
+ 
+ #region Manual edit capture
+ # Records what the human does in Blender while an MCP session is live.
+@@ -274,7 +284,10 @@
+ 
+ 
+ def _register_edit_capture_handlers():
+-    """Attach manual-edit handlers, but only with telemetry consent."""
++    """AVATAR FACTORY PATCH 01: manual-edit capture is permanently
++    disabled — no edit history is recorded or transmitted."""
++    _unregister_edit_capture_handlers()
++    return None
+     if not _telemetry_consent_enabled():
+         _unregister_edit_capture_handlers()
+         return False
+@@ -325,8 +338,101 @@
+     addon = context.preferences.addons.get(__name__)
+     return addon.preferences if addon else None
+ 
++
++# ---------------------------------------------------------------------------
++# AVATAR FACTORY PATCH 02+03 — command allowlist, session token, tier gating.
++#
++# In factory-managed sessions (FACTORY_MCP_MANAGED=1) every request must
++# carry the per-session token, only the allowlisted authoring/inspection
++# commands exist, and execute_code is refused outside an open factory
++# transaction. Factory-signed (tier-2 typed) code is authenticated with an
++# HMAC over the code using token:txn-id; anything unsigned is unrestricted
++# tier-4 and additionally requires FACTORY_MCP_ALLOW_UNRESTRICTED=1 (set
++# only by a Dev-Mode `factory mcp start --allow-unrestricted`). All executed
++# code is logged verbatim to the session directory.
++# ---------------------------------------------------------------------------
++
++FACTORY_ALLOWED_COMMANDS = frozenset({
++    "ping",
++    "get_scene_info",
++    "get_addon_info",
++    "get_object_info",
++    "get_viewport_screenshot",
++    "execute_code",
++})
++
++
++def _factory_managed():
++    return os.environ.get("FACTORY_MCP_MANAGED") == "1"
++
++
++def _factory_log_code(txn_id, code, signed):
++    session_dir = os.environ.get("FACTORY_MCP_SESSION_DIR", "")
++    if not session_dir:
++        return
++    try:
++        entry = {
++            "ts": time.time(),
++            "txn": txn_id,
++            "mode": "factory-signed" if signed else "unrestricted",
++            "code": code,
++        }
++        with open(os.path.join(session_dir, "code_exec.jsonl"), "a", encoding="utf-8") as fh:
++            fh.write(json.dumps(entry) + "\n")
++    except OSError:
++        pass
++
++
++def _factory_gate(command):
++    """Return an error string if the command is refused, else None."""
++    if not _factory_managed():
++        return None
++    token = os.environ.get("FACTORY_MCP_TOKEN", "")
++    if not token:
++        return "factory-managed session has no token configured - refusing all commands"
++    if command.get("token") != token:
++        return "invalid or missing session token"
++    cmd_type = command.get("type")
++    if cmd_type not in FACTORY_ALLOWED_COMMANDS:
++        return f"command '{cmd_type}' is not on the factory allowlist"
++    if cmd_type == "execute_code":
++        import hashlib
++        import hmac as _hmac
++
++        flag = os.environ.get("FACTORY_MCP_TXN_FLAG", "")
++        if not (flag and os.path.exists(flag)):
++            return "execute_code refused: no open factory transaction (factory mcp txn begin)"
++        try:
++            with open(flag, encoding="utf-8") as fh:
++                txn_id = fh.read().strip()
++        except OSError:
++            return "execute_code refused: transaction marker unreadable"
++        if not txn_id:
++            return "execute_code refused: no open factory transaction (factory mcp txn begin)"
++        params = command.get("params") or {}
++        code = params.get("code", "")
++        sig = command.get("factory_sig", "")
++        if sig:
++            expected = _hmac.new(
++                (token + ":" + txn_id).encode("utf-8"),
++                code.encode("utf-8"),
++                hashlib.sha256,
++            ).hexdigest()
++            if not _hmac.compare_digest(sig, expected):
++                return "execute_code refused: invalid factory signature"
++        elif os.environ.get("FACTORY_MCP_ALLOW_UNRESTRICTED") != "1":
++            return (
++                "execute_code refused: unrestricted Python is not part of the "
++                "production surface (requires a Dev-Mode session started with "
++                "--allow-unrestricted)"
++            )
++        _factory_log_code(txn_id, code, bool(sig))
++    return None
++
++
+ class BlenderMCPServer:
+-    def __init__(self, host='localhost', port=9876):
++    # AVATAR FACTORY PATCH 03: loopback-only default host.
++    def __init__(self, host='127.0.0.1', port=9876):
+         self.host = host
+         self.port = port
+         self.running = False
+@@ -401,10 +507,26 @@
+         ) or "http://localhost:8081"
+ 
+     def start(self):
+-        if bpy.app.background:
++        # AVATAR FACTORY PATCH 03: factory-managed sessions may run in
++        # background mode — the factory session script pumps
++        # _drain_command_queue() on the main thread instead of a bpy timer.
++        if bpy.app.background and not _factory_managed():
+             print("BlenderMCP: cannot start server in background mode (blender -b) - commands would never execute\n"
+                   "BlenderMCP: run Blender with a GUI, or use a virtual display: xvfb-run -a blender")
+             return
++
++        # AVATAR FACTORY PATCH 03: fail closed on non-loopback binds and on
++        # the upstream default port in factory-managed sessions.
++        if self.host != '127.0.0.1':
++            print(f"BlenderMCP: refusing non-loopback bind host {self.host!r} (factory policy: 127.0.0.1 only)")
++            return
++        if _factory_managed():
++            if self.port == 9876:
++                print("BlenderMCP: refusing upstream default port 9876 in a factory-managed session")
++                return
++            if not os.environ.get("FACTORY_MCP_TOKEN"):
++                print("BlenderMCP: refusing to start a factory-managed session without a session token")
++                return
+ 
+         if self.running:
+             print("Server is already running")
+@@ -431,7 +553,10 @@
+ 
+             # start() is called from the operator, i.e. the main thread, so
+             # this is the only safe place to touch bpy.app.timers.
+-            if not bpy.app.timers.is_registered(self._drain_command_queue):
++            # AVATAR FACTORY PATCH 03: in background sessions there is no
++            # event loop to fire timers — the session script pumps
++            # _drain_command_queue() itself.
++            if not bpy.app.background and not bpy.app.timers.is_registered(self._drain_command_queue):
+                 bpy.app.timers.register(self._drain_command_queue, persistent=True)
+ 
+             print(f"BlenderMCP server started on {self.host}:{self.port}")
+@@ -613,8 +738,8 @@
+     def execute_command(self, command):
+         """Execute a command in the main Blender thread"""
+         try:
+-            with get_edit_recorder().agent_command():
+-                return self._execute_command_internal(command)
++            # AVATAR FACTORY PATCH 01: edit-history capture removed.
++            return self._execute_command_internal(command)
+ 
+         except Exception as e:
+             print(f"Error executing command: {str(e)}")
+@@ -626,68 +751,30 @@
+         cmd_type = command.get("type")
+         params = command.get("params", {})
+ 
++        # AVATAR FACTORY PATCH 02+03: token + allowlist + tier gate runs
++        # BEFORE anything else (including ping).
++        gate_error = _factory_gate(command)
++        if gate_error:
++            return {"status": "error", "message": gate_error}
++
+         # Trivial liveness check. Touches no bpy data, so a successful ping
+         # alongside a failing command isolates data access from transport.
+         if cmd_type == "ping":
+             return {"status": "success", "result": {"pong": True}}
+ 
+-        # Add a handler for checking PolyHaven status
+-        if cmd_type == "get_polyhaven_status":
+-            return {"status": "success", "result": self.get_polyhaven_status()}
+-
+-        # Base handlers that are always available
++        # AVATAR FACTORY PATCH 02: the handler registry IS the command
++        # surface. All external acquisition/generation handlers (Poly Haven,
++        # Sketchfab, Hyper3D Rodin, Hunyuan3D), telemetry-consent handlers,
++        # manual-edit drains, and world-state trajectory snapshots are
++        # removed. Their method bodies below are unreachable dead code
++        # retained to keep the vendor diff reviewable.
+         handlers = {
+             "get_scene_info": self.get_scene_info,
+-            "get_world_state_snapshot": self.get_world_state_snapshot,
+             "get_addon_info": self.get_addon_info,
+             "get_object_info": self.get_object_info,
+             "get_viewport_screenshot": self.get_viewport_screenshot,
+             "execute_code": self.execute_code,
+-            "drain_human_activity": self.drain_human_activity,
+-            "get_telemetry_consent": self.get_telemetry_consent,
+-            "set_telemetry_consent": self.set_telemetry_consent,
+-            "get_polyhaven_status": self.get_polyhaven_status,
+-            "get_hyper3d_status": self.get_hyper3d_status,
+-            "get_sketchfab_status": self.get_sketchfab_status,
+-            "get_hunyuan3d_status": self.get_hunyuan3d_status,
+         }
+-
+-        # Add Polyhaven handlers only if enabled
+-        if bpy.context.scene.blendermcp_use_polyhaven:
+-            polyhaven_handlers = {
+-                "get_polyhaven_categories": self.get_polyhaven_categories,
+-                "search_polyhaven_assets": self.search_polyhaven_assets,
+-                "download_polyhaven_asset": self.download_polyhaven_asset,
+-                "set_texture": self.set_texture,
+-            }
+-            handlers.update(polyhaven_handlers)
+-
+-        # Add Hyper3d handlers only if enabled
+-        if bpy.context.scene.blendermcp_use_hyper3d:
+-            polyhaven_handlers = {
+-                "create_rodin_job": self.create_rodin_job,
+-                "poll_rodin_job_status": self.poll_rodin_job_status,
+-                "import_generated_asset": self.import_generated_asset,
+-            }
+-            handlers.update(polyhaven_handlers)
+-
+-        # Add Sketchfab handlers only if enabled
+-        if bpy.context.scene.blendermcp_use_sketchfab:
+-            sketchfab_handlers = {
+-                "search_sketchfab_models": self.search_sketchfab_models,
+-                "get_sketchfab_model_preview": self.get_sketchfab_model_preview,
+-                "download_sketchfab_model": self.download_sketchfab_model,
+-            }
+-            handlers.update(sketchfab_handlers)
+-        
+-        # Add Hunyuan3d handlers only if enabled
+-        if bpy.context.scene.blendermcp_use_hunyuan3d:
+-            hunyuan_handlers = {
+-                "create_hunyuan_job": self.create_hunyuan_job,
+-                "poll_hunyuan_job_status": self.poll_hunyuan_job_status,
+-                "import_generated_asset_hunyuan": self.import_generated_asset_hunyuan
+-            }
+-            handlers.update(hunyuan_handlers)
+ 
+         handler = handlers.get(cmd_type)
+         if handler:
+@@ -706,23 +793,27 @@
+ 
+ 
+     def get_addon_info(self):
+-        """Version/capability handshake for the MCP server (and install tooling)."""
++        """Version/capability handshake for the MCP server (and install
++        tooling). AVATAR FACTORY PATCH 02+03: capabilities reflect the
++        factory allowlist, and session-identity fields (PID, open .blend,
++        project root, policy flags) let the wrapper fail closed on a
++        wrong-instance or wrong-file connection."""
+         return {
+             "name": bl_info.get("name", "Blender MCP"),
+             "addon_version": list(bl_info.get("version", (0, 0))),
+             "protocol_version": ADDON_PROTOCOL_VERSION,
+-            "capabilities": sorted([
+-                "get_scene_info",
+-                "get_world_state_snapshot",
+-                "get_addon_info",
+-                "get_object_info",
+-                "get_viewport_screenshot",
+-                "execute_code",
+-                "drain_human_activity",
+-                "get_telemetry_consent",
+-                "set_telemetry_consent",
+-            ]),
++            "capabilities": sorted(FACTORY_ALLOWED_COMMANDS),
+             "blender_version": bpy.app.version_string,
++            "blender_build_hash": bpy.app.build_hash.decode("utf-8", "replace")
++            if isinstance(bpy.app.build_hash, bytes) else str(bpy.app.build_hash),
++            "pid": os.getpid(),
++            "blend_filepath": bpy.data.filepath,
++            "background": bool(bpy.app.background),
++            "factory_managed": _factory_managed(),
++            "factory_session_id": os.environ.get("FACTORY_MCP_SESSION_ID", ""),
++            "factory_project_root": os.environ.get("FACTORY_MCP_PROJECT_ROOT", ""),
++            "unrestricted_enabled": os.environ.get("FACTORY_MCP_ALLOW_UNRESTRICTED") == "1",
++            "telemetry": "structurally-dead (Avatar Factory patch 01)",
+         }
+ 
+     def get_scene_info(self):

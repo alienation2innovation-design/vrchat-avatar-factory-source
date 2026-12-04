@@ -1,0 +1,137 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-local-console-visual-response-1",
+  "title": "Local-console visual response",
+  "description": "Gary's answer typed at a real local console: the response word, the closed literal decision_by, UTC, the Windows account SID digest, the host identity digest, the console check, the process ancestry, and the request path/digest, candidate id/digest, review package digest, gate and challenge digest it answers. THIS IS A PHYSICAL-DEVICE TRUST CONVENTION AND A STALE-INPUT INTEGRITY CONTROL, NOT CRYPTOGRAPHIC PROOF: a malicious same-account process could fabricate it, because there is no secret, signature, hardware user-presence attestation or external identity provider. That threat is explicitly uncountered.",
+  "type": "object",
+  "required": [
+    "schema",
+    "avatar_id",
+    "lineage_id",
+    "request_id",
+    "operation_id",
+    "response",
+    "decision_by",
+    "decision_utc",
+    "account_sid_sha256",
+    "host_identity_sha256",
+    "console_check",
+    "process_ancestry",
+    "request_path",
+    "request_sha256",
+    "request_receipt_path",
+    "request_receipt_sha256",
+    "candidate_id",
+    "candidate_sha256",
+    "review_package_sha256",
+    "gate",
+    "challenge_sha256",
+    "trust_limits"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "af-local-console-visual-response/1"
+    },
+    "avatar_id": {
+      "const": "lord-z"
+    },
+    "lineage_id": {
+      "const": "lord-z-full-rebuild-v1"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^vr-[a-z0-9-]+$"
+    },
+    "operation_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "response": {
+      "enum": [
+        "APPROVE_VISUAL",
+        "REJECT_VISUAL",
+        "CHANGE_AGAIN"
+      ]
+    },
+    "decision_by": {
+      "const": "Gary Barrios"
+    },
+    "decision_utc": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "account_sid_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "host_identity_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "console_check": {
+      "type": "object",
+      "required": [
+        "stdin_isatty",
+        "stdout_isatty"
+      ],
+      "properties": {
+        "stdin_isatty": {
+          "const": true
+        },
+        "stdout_isatty": {
+          "const": true
+        }
+      }
+    },
+    "process_ancestry": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "request_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "request_receipt_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "candidate_id": {
+      "type": "string",
+      "pattern": "^lord-z-[a-z-]+-i[0-9]{3}-[0-9a-f]{8}$"
+    },
+    "candidate_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "review_package_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "gate": {
+      "type": "string",
+      "pattern": "^GATE-LZ-(COMPONENT-[A-Z-]+|TEMPLATE-[A-Z-]+|ASSEMBLY-PC)-VISUAL$"
+    },
+    "challenge_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "feedback_text": {
+      "type": "string"
+    },
+    "trust_limits": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -1,0 +1,377 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "af-region-attachment-1",
+  "title": "AF region attachment contract",
+  "description": "How a REPLACEMENT BODY PART becomes one continuous avatar. Two cut surfaces placed near each other are not integration, and this contract exists because that mistake was made and offered as progress. Every generated replacement -- hand, foot, limb, tail, head, clothing interface -- is refused before retopology until this is complete.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "region",
+    "side",
+    "body_side_cut",
+    "part_side_cut",
+    "overlap_zone",
+    "alignment",
+    "topology_integration",
+    "appearance_continuity",
+    "rigging",
+    "required_proof"
+  ],
+  "properties": {
+    "schema_version": {"const": "af-region-attachment-1"},
+    "region": {
+      "type": "string",
+      "minLength": 1,
+      "description": "hand, foot, forearm, tail, head, cuff ..."
+    },
+    "side": {"enum": ["left", "right", "centre"]},
+    "notes": {"type": "string"},
+
+    "body_side_cut": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Section 1. Where the LIVE body is opened.",
+      "required": [
+        "candidate", "lineage", "subject_sha256", "armature_relative",
+        "boundary_loop", "circumference_mm", "centroid", "normal",
+        "principal_axes", "neighbourhood"
+      ],
+      "properties": {
+        "candidate": {"type": "string", "minLength": 1},
+        "lineage": {"type": "string", "minLength": 1},
+        "subject_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "armature_relative": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["bone", "station_m", "axis_direction"],
+          "properties": {
+            "bone": {"type": "string", "minLength": 1},
+            "station_m": {"type": "number"},
+            "axis_direction": {"$ref": "#/$defs/vec3"},
+            "why_this_station": {"type": "string"}
+          }
+        },
+        "boundary_loop": {"$ref": "#/$defs/loop"},
+        "circumference_mm": {"type": "number", "exclusiveMinimum": 0},
+        "area_mm2": {"type": ["number", "null"]},
+        "centroid": {"$ref": "#/$defs/vec3"},
+        "normal": {"$ref": "#/$defs/vec3"},
+        "principal_axes": {
+          "type": "array", "minItems": 2, "maxItems": 3,
+          "items": {"$ref": "#/$defs/vec3"}
+        },
+        "neighbourhood": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "What else lives at this station and must survive it.",
+          "required": ["bones", "materials", "uv_regions", "weight_groups"],
+          "properties": {
+            "bones": {"type": "array", "items": {"type": "string"}},
+            "materials": {"type": "array", "items": {"type": "string"}},
+            "uv_regions": {"type": "array", "items": {"type": "string"}},
+            "weight_groups": {"type": "array", "items": {"type": "string"}}
+          }
+        }
+      }
+    },
+
+    "part_side_cut": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Section 2. Where the GENERATED part is opened.",
+      "required": [
+        "candidate", "subject_sha256", "equivalent_station",
+        "boundary_loop", "circumference_mm", "centroid", "normal",
+        "principal_axes", "preserved_region"
+      ],
+      "properties": {
+        "candidate": {"type": "string", "minLength": 1},
+        "subject_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "equivalent_station": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["described_as", "why_equivalent"],
+          "properties": {
+            "described_as": {"type": "string", "minLength": 1},
+            "why_equivalent": {
+              "type": "string", "minLength": 1,
+              "description": "The anatomical argument that this station and the body-side station are the SAME PLACE. A station chosen because its number was convenient is the defect this field exists to expose."
+            },
+            "station_t": {"type": ["number", "null"]}
+          }
+        },
+        "boundary_loop": {"$ref": "#/$defs/loop"},
+        "circumference_mm": {"type": "number", "exclusiveMinimum": 0},
+        "area_mm2": {"type": ["number", "null"]},
+        "centroid": {"$ref": "#/$defs/vec3"},
+        "normal": {"$ref": "#/$defs/vec3"},
+        "principal_axes": {
+          "type": "array", "minItems": 2, "maxItems": 3,
+          "items": {"$ref": "#/$defs/vec3"}
+        },
+        "preserved_region": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Beyond this boundary the approved design MAY NOT CHANGE.",
+          "required": ["described_as", "enforced_by"],
+          "properties": {
+            "described_as": {"type": "string", "minLength": 1},
+            "enforced_by": {"type": "string", "minLength": 1},
+            "vertex_count": {"type": ["integer", "null"]}
+          }
+        }
+      }
+    },
+
+    "overlap_zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Section 3. The adapter. NEVER two flat caps edge to edge.",
+      "required": [
+        "longitudinal_overlap_mm", "adapter_mask", "part_frozen_outside",
+        "body_frozen_outside", "no_flat_cap_join"
+      ],
+      "properties": {
+        "longitudinal_overlap_mm": {
+          "type": "number", "exclusiveMinimum": 0,
+          "description": "Zero is not an overlap. A butt joint between two caps is the thing this contract refuses."
+        },
+        "adapter_mask": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["described_as", "only_region_reshapeable"],
+          "properties": {
+            "described_as": {"type": "string", "minLength": 1},
+            "only_region_reshapeable": {"const": true}
+          }
+        },
+        "part_frozen_outside": {"const": true},
+        "body_frozen_outside": {"const": true},
+        "no_flat_cap_join": {"const": true}
+      }
+    },
+
+    "alignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Section 4.",
+      "required": [
+        "joint_centre", "limb_axis", "reference_plane", "handedness",
+        "fitted_per_side_independently", "uniform_scale",
+        "anisotropic_scale_used", "approved_dimensions_preserved"
+      ],
+      "properties": {
+        "joint_centre": {"$ref": "#/$defs/vec3"},
+        "limb_axis": {"$ref": "#/$defs/vec3"},
+        "reference_plane": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["named", "normal"],
+          "properties": {
+            "named": {"type": "string", "minLength": 1},
+            "normal": {"$ref": "#/$defs/vec3"}
+          }
+        },
+        "handedness": {"enum": ["left", "right", "n/a"]},
+        "fitted_per_side_independently": {"const": true},
+        "uniform_scale": {"type": "number", "exclusiveMinimum": 0},
+        "anisotropic_scale_used": {
+          "const": false,
+          "description": "A non-uniform scale hides a mismatched source part rather than joining it, so this is false or the contract is invalid."
+        },
+        "approved_dimensions_preserved": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "before_mm", "after_mm"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "before_mm": {"type": "number"},
+              "after_mm": {"type": "number"},
+              "tolerance_mm": {"type": "number", "minimum": 0}
+            }
+          }
+        }
+      }
+    },
+
+    "topology_integration": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Section 5.",
+      "required": [
+        "temporary_caps_removed", "internal_duplicate_surfaces_removed",
+        "loops_compatible_and_ordered", "overlap_bridged",
+        "welded_to_one_manifold", "deformation_loops_preserved"
+      ],
+      "properties": {
+        "temporary_caps_removed": {"const": true},
+        "internal_duplicate_surfaces_removed": {"const": true},
+        "loops_compatible_and_ordered": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["body_loop_verts", "part_loop_verts", "how_matched"],
+          "properties": {
+            "body_loop_verts": {"type": "integer", "minimum": 3},
+            "part_loop_verts": {"type": "integer", "minimum": 3},
+            "how_matched": {"type": "string", "minLength": 1}
+          }
+        },
+        "overlap_bridged": {"const": true},
+        "welded_to_one_manifold": {"const": true},
+        "deformation_loops_preserved": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["longitudinal", "circumferential"],
+          "properties": {
+            "longitudinal": {"type": "integer", "minimum": 1},
+            "circumferential": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    },
+
+    "appearance_continuity": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Section 6.",
+      "required": [
+        "normals_reconciled", "uvs_reconciled", "texture_scale_matched",
+        "skin_colour_matched", "material_assignment", "seam_concealment"
+      ],
+      "properties": {
+        "normals_reconciled": {"type": "boolean"},
+        "uvs_reconciled": {"type": "boolean"},
+        "texture_scale_matched": {"type": "boolean"},
+        "skin_colour_matched": {"type": "boolean"},
+        "material_assignment": {"type": "string", "minLength": 1},
+        "seam_concealment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["concealed_by", "structurally_valid_without_it"],
+          "properties": {
+            "concealed_by": {"type": ["string", "null"]},
+            "structurally_valid_without_it": {
+              "const": true,
+              "description": "A cuff may HIDE a seam. It may never SUBSTITUTE for joining the mesh, so the join must stand on its own with the cuff removed."
+            }
+          }
+        }
+      }
+    },
+
+    "rigging": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Section 7.",
+      "required": [
+        "weights_transferred", "weights_normalised", "skeleton_unchanged",
+        "joint_location_unchanged"
+      ],
+      "properties": {
+        "weights_transferred": {"type": "boolean"},
+        "weights_normalised": {"type": "boolean"},
+        "skeleton_unchanged": {"const": true},
+        "joint_location_unchanged": {"const": true},
+        "region_override": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "authored": {"type": "boolean"},
+            "why_baseline_failed": {"type": "string"},
+            "scope": {"type": "string"}
+          }
+        }
+      }
+    },
+
+    "required_proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Section 8. Measured, not asserted.",
+      "required": [
+        "one_connected_shell", "boundary_edges_at_attachment",
+        "true_non_manifold_edges", "internal_faces", "self_intersections",
+        "silhouette_defects", "renders", "deformation_controls",
+        "preservation_outside_mask"
+      ],
+      "properties": {
+        "one_connected_shell": {"const": true},
+        "boundary_edges_at_attachment": {"const": 0},
+        "true_non_manifold_edges": {"const": 0},
+        "internal_faces": {"const": 0},
+        "self_intersections": {"const": 0},
+        "silhouette_defects": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["gap", "shelf", "spike", "hourglass",
+                       "sudden_circumference_change"],
+          "properties": {
+            "gap": {"const": false},
+            "shelf": {"const": false},
+            "spike": {"const": false},
+            "hourglass": {"const": false},
+            "sudden_circumference_change": {"const": false}
+          }
+        },
+        "renders": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["clay", "textured", "close_up_seam"],
+          "properties": {
+            "clay": {"type": "array", "minItems": 1,
+                     "items": {"type": "string"}},
+            "textured": {"type": "array", "minItems": 1,
+                         "items": {"type": "string"}},
+            "close_up_seam": {"type": "array", "minItems": 1,
+                              "items": {"type": "string"}}
+          }
+        },
+        "deformation_controls": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rest", "flexion", "extension", "twist"],
+          "properties": {
+            "rest": {"type": "string", "minLength": 1},
+            "flexion": {"type": "string", "minLength": 1},
+            "extension": {"type": "string", "minLength": 1},
+            "twist": {"type": "string", "minLength": 1}
+          }
+        },
+        "preservation_outside_mask": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["measured", "max_deviation_mm", "tolerance_mm"],
+          "properties": {
+            "measured": {"const": true},
+            "max_deviation_mm": {"type": "number", "minimum": 0},
+            "tolerance_mm": {"type": "number", "exclusiveMinimum": 0}
+          }
+        }
+      }
+    }
+  },
+
+  "$defs": {
+    "vec3": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": {"type": "number"}
+    },
+    "loop": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A CLOSED boundary loop. One loop, closed, or it is not a cut station.",
+      "required": ["closed", "vertex_count", "contours"],
+      "properties": {
+        "closed": {"const": true},
+        "vertex_count": {"type": "integer", "minimum": 3},
+        "contours": {
+          "const": 1,
+          "description": "Exactly one. Two contours at a cut station means the plane caught something else as well, and bridging it would join the wrong things."
+        }
+      }
+    }
+  }
+}

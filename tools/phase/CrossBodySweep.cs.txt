@@ -1,0 +1,77 @@
+// Diagnostic, read-only (2026-11-19): how the cross-body proximity markers of a built prefab move under Humanoid arm muscles.
+// The FX build's own six pose samples all read proximity 0 on lord-z-ship-z4o, which shows the controller wiring but not that any arm motion reaches the ramp.
+// This sweeps Arm Down-Up x Arm Front-Back x Shoulder Front-Back x elbow on each side and records the sender/receiver distance, the proximity value the
+// contact would report (same formula as AFFx.Proximity) and where the hand is.  Nothing is saved; the prefab and the scene are not changed.
+// Editor muscle poses are not client tracking: this says which arm positions COULD drive the shapes, not that VRChat does.
+// Headless: Unity -batchmode -nographics -projectPath <project> -executeMethod CrossBodySweep.Run -afPrefab <asset path> -afOut <json>
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+public static class CrossBodySweep
+{
+    static string Arg(string k, string d) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : d; }
+    static string F(float v) { return v.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture); }
+    static Transform Find(Transform root, string name) { return root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name); }
+
+    public static void Run()
+    {
+        string outPath = Arg("-afOut", "crossbody-sweep.json");
+        int code = 0;
+        try
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Arg("-afPrefab", ""));
+            if (prefab == null) throw new Exception("prefab not found: " + Arg("-afPrefab", ""));
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            var anim = go.GetComponent<Animator>();
+            if (anim == null || anim.avatar == null || !anim.avatar.isHuman) throw new Exception("the prefab has no Humanoid avatar");
+            var handler = new HumanPoseHandler(anim.avatar, go.transform);
+            var rest = new HumanPose(); handler.GetHumanPose(ref rest);
+            var names = HumanTrait.MuscleName;
+            Func<string, int> mi = n => Array.IndexOf(names, n);
+            float rs = float.Parse(Arg("-afSenderRadius", "0.066"), System.Globalization.CultureInfo.InvariantCulture), R = float.Parse(Arg("-afReceiverRadius", "0.15"), System.Globalization.CultureInfo.InvariantCulture);
+            var chest = anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest);
+            var rows = new List<string>();
+            var summary = new List<string>();
+            foreach (var side in new[] { "Left", "Right" })
+            {
+                string p = "AFP_CrossBody_" + side.Substring(0, 1);
+                var snd = Find(go.transform, "AFP_" + p + "_S"); var rcv = Find(go.transform, "AFP_" + p + "_R");
+                if (snd == null || rcv == null) throw new Exception("markers of " + p + " not found on the prefab");
+                var hand = anim.GetBoneTransform(side == "Left" ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                int kdu = mi(side + " Arm Down-Up"), kfb = mi(side + " Arm Front-Back"), ksh = mi(side + " Shoulder Front-Back"), kel = mi(side + " Forearm Stretch");
+                if (kdu < 0 || kfb < 0 || ksh < 0 || kel < 0) throw new Exception("arm muscles not found for " + side);
+                handler.SetHumanPose(ref rest);
+                float restD = Vector3.Distance(snd.position, rcv.position);
+                float best = 0f; string bestAt = ""; int over50 = 0, over0 = 0, n = 0;
+                foreach (float du in new[] { -0.6f, -0.3f, 0f, 0.3f, 0.6f })
+                    foreach (float fb in new[] { -1f, -0.75f, -0.5f, -0.25f, 0f, 0.25f, 0.5f, 0.75f, 1f })
+                        foreach (float sh in new[] { -1f, 0f, 1f })
+                            foreach (float el in new[] { 1f, 0f, -0.6f })
+                            {
+                                var m = (float[])rest.muscles.Clone(); m[kdu] = du; m[kfb] = fb; m[ksh] = sh; m[kel] = el;
+                                var hp = new HumanPose { bodyPosition = rest.bodyPosition, bodyRotation = rest.bodyRotation, muscles = m };
+                                handler.SetHumanPose(ref hp);
+                                float d = Vector3.Distance(snd.position, rcv.position);
+                                float prox = Mathf.Max(0f, 1f - Mathf.Max(0f, d - rs) / R);
+                                Vector3 hl = chest.InverseTransformPoint(hand.position);
+                                rows.Add("{\"side\":\"" + side + "\",\"down_up\":" + F(du) + ",\"front_back\":" + F(fb) + ",\"shoulder_front_back\":" + F(sh) + ",\"forearm_stretch\":" + F(el) +
+                                         ",\"distance_mm\":" + F(d * 1000f) + ",\"proximity\":" + F(prox) + ",\"hand_in_chest_frame_m\":[" + F(hl.x) + "," + F(hl.y) + "," + F(hl.z) + "]}");
+                                n++; if (prox > 0f) over0++; if (prox >= 0.5f) over50++;
+                                if (prox > best) { best = prox; bestAt = "down_up " + F(du) + ", front_back " + F(fb) + ", shoulder " + F(sh) + ", forearm_stretch " + F(el); }
+                            }
+                handler.SetHumanPose(ref rest);
+                summary.Add("{\"side\":\"" + side + "\",\"rest_distance_mm\":" + F(restD * 1000f) + ",\"samples\":" + n + ",\"samples_with_proximity_above_0\":" + over0 + ",\"samples_reaching_0_50\":" + over50 +
+                            ",\"highest_proximity\":" + F(best) + ",\"highest_at\":\"" + bestAt + "\"}");
+            }
+            UnityEngine.Object.DestroyImmediate(go);
+            File.WriteAllText(outPath, "{\"schema\":\"lead-crossbody-sweep/1\",\"prefab\":\"" + Arg("-afPrefab", "") + "\",\"sender_radius_m\":" + F(rs) + ",\"receiver_radius_m\":" + F(R) +
+                              ",\"note\":\"Editor Humanoid muscle poses; not VRChat tracking. Nothing saved.\",\"summary\":[" + string.Join(",", summary) + "],\"rows\":[" + string.Join(",\n", rows) + "]}");
+        }
+        catch (Exception e) { File.WriteAllText(outPath + ".ERROR.txt", e.ToString()); code = 1; }
+        EditorApplication.Exit(code);
+    }
+}

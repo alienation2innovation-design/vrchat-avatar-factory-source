@@ -1,0 +1,118 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-lord-z-inspect-result-1",
+  "title": "Inspect transaction result",
+  "description": "Downstream of the request transaction: names the chronicle path, both archive paths and their hashes, the exact request event id, the iteration receipt path/hash, the current staging path, the expected published path and the immutable review package path/hash. The request never hashes this document.",
+  "type": "object",
+  "required": [
+    "schema",
+    "status",
+    "operation_id",
+    "request_id",
+    "component_id",
+    "gate",
+    "chronicle_path",
+    "request_path",
+    "request_sha256",
+    "request_receipt_path",
+    "request_receipt_sha256",
+    "request_event_id",
+    "iteration_receipt_path",
+    "iteration_receipt_sha256",
+    "candidate_id",
+    "candidate_sha256",
+    "staging_path",
+    "expected_published_path",
+    "review_package_path",
+    "review_package_sha256",
+    "review_selector_path"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "const": "af-lord-z-inspect-result/1"
+    },
+    "status": {
+      "enum": [
+        "INCOMPLETE",
+        "COMPLETE"
+      ]
+    },
+    "operation_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "component_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gate": {
+      "type": "string",
+      "pattern": "^GATE-LZ-(COMPONENT-[A-Z-]+|TEMPLATE-[A-Z-]+|ASSEMBLY-PC)-VISUAL$"
+    },
+    "chronicle_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "request_receipt_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "request_event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "iteration_receipt_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "iteration_receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "candidate_id": {
+      "type": "string",
+      "pattern": "^lord-z-[a-z-]+-i[0-9]{3}-[0-9a-f]{8}$"
+    },
+    "candidate_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "staging_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expected_published_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "review_package_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "review_package_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "review_selector_path": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

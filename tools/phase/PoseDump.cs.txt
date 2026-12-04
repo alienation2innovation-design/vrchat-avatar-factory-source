@@ -1,0 +1,208 @@
+// X1: drive the corrected humanoid through named muscle poses and dump Unity's SOLVED, skinned geometry (BakeMesh, world space) so a renderer can shade it.
+// Headless: Unity -batchmode -nographics -projectPath <project> -executeMethod PoseDump.Run -logFile <log>     Env: AF_POSE_SPEC = path to spec.json, AF_POSE_OUT = output dir
+// spec.json: {"poses":[{"name":"elbow90","muscles":{"Left Forearm Stretch":-0.29,...},"bones":{"LeftEar1 forward":40,...}}, ...]}  (muscle names are Unity's HumanTrait.MuscleName; both sides are named explicitly)
+// Writes meta.json (renderers, vertex counts, submesh triangle counts, material names, per-pose bone world positions), tris_<renderer>_<submesh>.bin (int32) and
+// pose_<name>.bin (float32 xyz per vertex, renderers concatenated).
+//
+// "bones" (2026-11-04, dr-0439): a DETERMINISTIC rotation of a named NON-humanoid transform (ear, tail) about the avatar's forward / right / up axis, applied after the
+// humanoid solve; the achieved world transform of that bone and of every descendant is recorded per pose under "driven" (with the local-rotation angle from rest, so a
+// swing can be told apart from the head carrying the ear).  It is bone driving for a repeatable measurement, NOT PhysBone simulation (AFEarSim does that in Play mode).
+// AF_POSE_WEIGHTS=1: also write bones_<r>.json (bone names in SkinnedMeshRenderer.bones order) and weights_<r>.bin (per vertex: 4 x int32 bone index, 4 x float32 weight):
+// the weights Unity IMPORTED, read back from the renderer the bundle carries, so a Blender-side claim about a vertex group is checked where it matters.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+
+public static class PoseDump
+{
+    class PoseSpec { public string name; public Dictionary<string, float> m = new Dictionary<string, float>(); public List<KeyValuePair<string, float>> bones = new List<KeyValuePair<string, float>>(); }
+
+    static string V(Vector3 v) { return "[" + v.x.ToString("R") + "," + v.y.ToString("R") + "," + v.z.ToString("R") + "]"; }
+    static string Q(Quaternion q) { return "[" + q.x.ToString("R") + "," + q.y.ToString("R") + "," + q.z.ToString("R") + "," + q.w.ToString("R") + "]"; }
+
+    public static void Run()
+    {
+        string specPath = Environment.GetEnvironmentVariable("AF_POSE_SPEC"), outDir = Environment.GetEnvironmentVariable("AF_POSE_OUT");
+        Directory.CreateDirectory(outDir);
+        var spec = MiniParse(File.ReadAllText(specPath));
+        // AF_POSE_PREFAB (2026-11-04): the prefab to dump; unset = the build prefab (the chain's arm-reference roundtrip).  A placement check that must be made
+        // on the renderers the bundle carries names the runtime (_rt) prefab here; the dump records which one it read.
+        var prefabPath = Environment.GetEnvironmentVariable("AF_POSE_PREFAB");
+        if (string.IsNullOrEmpty(prefabPath)) prefabPath = "Assets/LordZ/Prefabs/LordZ_Ship.prefab";
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (prefab == null) throw new Exception("prefab not found: " + prefabPath);
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        var anim = go.GetComponent<Animator>();
+        var h = new HumanPoseHandler(anim.avatar, anim.transform);
+        var bind = new HumanPose(); h.GetHumanPose(ref bind);
+        var names = HumanTrait.MuscleName;
+        var armList = new List<HumanBodyBones>();
+        for (int hb = 0; hb < (int)HumanBodyBones.LastBone; hb++) if (anim.GetBoneTransform((HumanBodyBones)hb) != null) armList.Add((HumanBodyBones)hb);   // every mapped humanoid bone: the body shifts with the arms (Unity re-centres the humanoid), so the host LBS simulation needs them all
+        var armBones = armList.ToArray();
+        var bindJson = new StringBuilder("{");
+        for (int i = 0; i < armBones.Length; i++)
+        {
+            var t = anim.GetBoneTransform(armBones[i]);
+            bindJson.Append((i > 0 ? "," : "") + "\"" + armBones[i] + "\":{\"pos\":" + V(t.position) + ",\"rot\":" + Q(t.rotation) + "}");
+        }
+        bindJson.Append("}");
+        var smrs = go.GetComponentsInChildren<SkinnedMeshRenderer>();
+        var meta = new StringBuilder("{\"prefab\":\"" + prefabPath + "\",\"renderers\":[");
+        for (int r = 0; r < smrs.Length; r++)
+        {
+            var s = smrs[r]; var me = s.sharedMesh;
+            if (r > 0) meta.Append(",");
+            meta.Append("{\"name\":\"" + s.name + "\",\"vertices\":" + me.vertexCount + ",\"materials\":[");
+            for (int i = 0; i < s.sharedMaterials.Length; i++) meta.Append((i > 0 ? "," : "") + "\"" + (s.sharedMaterials[i] != null ? s.sharedMaterials[i].name : "null") + "\"");
+            meta.Append("],\"submeshes\":[");
+            for (int sm = 0; sm < me.subMeshCount; sm++)
+            {
+                var tri = me.GetTriangles(sm);
+                File.WriteAllBytes(Path.Combine(outDir, "tris_" + r + "_" + sm + ".bin"), ToBytes(tri));
+                meta.Append((sm > 0 ? "," : "") + "{\"triangles\":" + tri.Length / 3 + "}");
+            }
+            meta.Append("]}");
+            var uvs = me.uv; var ub = new byte[uvs.Length * 8]; for (int q = 0; q < uvs.Length; q++) { Buffer.BlockCopy(BitConverter.GetBytes(uvs[q].x), 0, ub, q * 8, 4); Buffer.BlockCopy(BitConverter.GetBytes(uvs[q].y), 0, ub, q * 8 + 4, 4); }
+            File.WriteAllBytes(Path.Combine(outDir, "uv_" + r + ".bin"), ub);
+        }
+        bool weights = Environment.GetEnvironmentVariable("AF_POSE_WEIGHTS") == "1";
+        if (weights)
+            for (int r = 0; r < smrs.Length; r++)
+            {
+                var s = smrs[r]; var me = s.sharedMesh; var bw = me.boneWeights;
+                var sb = new StringBuilder("{\"renderer\":\"" + s.name + "\",\"bones\":[");
+                for (int i = 0; i < s.bones.Length; i++) sb.Append((i > 0 ? "," : "") + "\"" + (s.bones[i] != null ? s.bones[i].name : "null") + "\"");
+                sb.Append("],\"bone_positions\":[");
+                for (int i = 0; i < s.bones.Length; i++) sb.Append((i > 0 ? "," : "") + (s.bones[i] != null ? V(s.bones[i].position) : "null"));
+                sb.Append("],\"vertices\":" + me.vertexCount + ",\"weighted_vertices\":" + bw.Length + ",\"layout\":\"per vertex: int32 bone index x4, float32 weight x4 (Unity's BoneWeight, the imported 4-influence skin)\"}");
+                File.WriteAllText(Path.Combine(outDir, "bones_" + r + ".json"), sb.ToString());
+                var wb = new byte[bw.Length * 32];
+                for (int q = 0; q < bw.Length; q++)
+                {
+                    int o = q * 32;
+                    Buffer.BlockCopy(BitConverter.GetBytes(bw[q].boneIndex0), 0, wb, o, 4); Buffer.BlockCopy(BitConverter.GetBytes(bw[q].boneIndex1), 0, wb, o + 4, 4);
+                    Buffer.BlockCopy(BitConverter.GetBytes(bw[q].boneIndex2), 0, wb, o + 8, 4); Buffer.BlockCopy(BitConverter.GetBytes(bw[q].boneIndex3), 0, wb, o + 12, 4);
+                    Buffer.BlockCopy(BitConverter.GetBytes(bw[q].weight0), 0, wb, o + 16, 4); Buffer.BlockCopy(BitConverter.GetBytes(bw[q].weight1), 0, wb, o + 20, 4);
+                    Buffer.BlockCopy(BitConverter.GetBytes(bw[q].weight2), 0, wb, o + 24, 4); Buffer.BlockCopy(BitConverter.GetBytes(bw[q].weight3), 0, wb, o + 28, 4);
+                }
+                File.WriteAllBytes(Path.Combine(outDir, "weights_" + r + ".bin"), wb);
+            }
+        // driven (non-humanoid) bones named by any entry: resolved once, their chains' rest local rotations kept so every pose starts from rest
+        var allT = new Dictionary<string, Transform>();
+        foreach (var t in go.GetComponentsInChildren<Transform>(true)) if (!allT.ContainsKey(t.name)) allT[t.name] = t;
+        var driven = new Dictionary<string, Transform>(); var drivenOrder = new List<string>();
+        foreach (var p in spec) foreach (var kv in p.bones)
+        {
+            var bn = kv.Key.Substring(0, kv.Key.LastIndexOf(' '));
+            if (!allT.ContainsKey(bn)) throw new Exception("driven bone not found in the prefab hierarchy: " + bn);
+            if (!driven.ContainsKey(bn)) { driven[bn] = allT[bn]; drivenOrder.Add(bn); }
+        }
+        var restLocal = new Dictionary<Transform, Quaternion>();
+        foreach (var bn in drivenOrder) foreach (var c in driven[bn].GetComponentsInChildren<Transform>(true)) restLocal[c] = c.localRotation;
+        var axes = new Dictionary<string, Vector3> { { "forward", anim.transform.forward }, { "right", anim.transform.right }, { "up", anim.transform.up } };
+        meta.Append("],\"bind\":" + bindJson + ",\"driving\":\"deterministic_bone_rotation_after_humanoid_solve\",\"physbone_simulation\":false,\"weights_readback\":" + (weights ? "true" : "false") + ",\"axes\":{\"forward\":" + V(axes["forward"]) + ",\"right\":" + V(axes["right"]) + ",\"up\":" + V(axes["up"]) + "},\"driven_bones\":[");
+        for (int i = 0; i < drivenOrder.Count; i++) meta.Append((i > 0 ? "," : "") + "\"" + drivenOrder[i] + "\"");
+        meta.Append("],\"poses\":[");
+        bool first = true;
+        var bones = armBones;
+        // AF_POSE_SHAPES (2026-11-03): "pose:Shape=weight;Shape=weight|pose:..." -- blend-shape weights to bake WITH a pose, so a corrective
+        // stack can be measured at the weights its driver would give it (the humanoid solve alone leaves every shape at its prefab value).
+        var shapeEnv = Environment.GetEnvironmentVariable("AF_POSE_SHAPES") ?? "";
+        var shapeByPose = new Dictionary<string, Dictionary<string, float>>();
+        foreach (var block in shapeEnv.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            int c = block.IndexOf(':'); if (c < 0) continue;
+            var d = new Dictionary<string, float>();
+            foreach (var pair in block.Substring(c + 1).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)) { int e = pair.IndexOf('='); d[pair.Substring(0, e).Trim()] = float.Parse(pair.Substring(e + 1), System.Globalization.CultureInfo.InvariantCulture); }
+            shapeByPose[block.Substring(0, c).Trim()] = d;
+        }
+        var shapesApplied = new StringBuilder("{");
+        foreach (var p in spec)
+        {
+            foreach (var kv in restLocal) kv.Key.localRotation = kv.Value;         // every driven chain back to rest; the humanoid solve never touches these transforms
+            var hp = bind; hp.muscles = (float[])bind.muscles.Clone();
+            foreach (var kv in p.m) { int i = Array.IndexOf(names, kv.Key); if (i < 0) throw new Exception("unknown muscle " + kv.Key); hp.muscles[i] = kv.Value; }
+            h.SetHumanPose(ref hp);
+            foreach (var kv in p.bones)
+            {
+                int sp = kv.Key.LastIndexOf(' '); var t = driven[kv.Key.Substring(0, sp)]; var ax = kv.Key.Substring(sp + 1);
+                if (!axes.ContainsKey(ax)) throw new Exception("unknown axis '" + ax + "' in " + kv.Key + " (forward | right | up)");
+                t.rotation = Quaternion.AngleAxis(kv.Value, axes[ax]) * t.rotation;
+            }
+            var applied = new List<string>();
+            foreach (var s in smrs)
+                for (int bi = 0; bi < s.sharedMesh.blendShapeCount; bi++)
+                {
+                    var bn = s.sharedMesh.GetBlendShapeName(bi);
+                    Dictionary<string, float> want; float w;
+                    if (shapeByPose.TryGetValue(p.name, out want) && want.TryGetValue(bn, out w)) { s.SetBlendShapeWeight(bi, w); applied.Add("\"" + s.name + ":" + bn + "=" + w.ToString("R") + "\""); }
+                    else if (shapeByPose.Count > 0 && bn.StartsWith("LZ_Corrective")) s.SetBlendShapeWeight(bi, 0f);   // every other corrective of the stack explicitly at rest
+                    else if (shapeByPose.Count > 0 && bn.StartsWith("vrc.v_")) s.SetBlendShapeWeight(bi, 0f);
+                    else if (shapeByPose.Count > 0) { bool anyPose = false; foreach (var dd in shapeByPose.Values) if (dd.ContainsKey(bn)) { anyPose = true; break; } if (anyPose) s.SetBlendShapeWeight(bi, 0f); }     // 2026-11-05: ANY shape the spec drives in another pose (toggles, Blink, Look*) is back at zero here          // and every viseme not asked for at zero (a shapes run never leaks one pose's weight into the next)
+                }
+            shapesApplied.Append((shapesApplied.Length > 1 ? "," : "") + "\"" + p.name + "\":[" + string.Join(",", applied) + "]");
+            var bytes = new List<byte>();
+            foreach (var s in smrs)
+            {
+                var m = new Mesh(); s.BakeMesh(m, true);
+                var vs = m.vertices; var l2w = s.transform.localToWorldMatrix;
+                foreach (var v in vs) { var w = l2w.MultiplyPoint3x4(v); bytes.AddRange(BitConverter.GetBytes(w.x)); bytes.AddRange(BitConverter.GetBytes(w.y)); bytes.AddRange(BitConverter.GetBytes(w.z)); }
+                UnityEngine.Object.DestroyImmediate(m);
+            }
+            File.WriteAllBytes(Path.Combine(outDir, "pose_" + p.name + ".bin"), bytes.ToArray());
+            meta.Append((first ? "" : ",") + "{\"name\":\"" + p.name + "\",\"bones\":{"); first = false;
+            for (int i = 0; i < bones.Length; i++) meta.Append((i > 0 ? "," : "") + "\"" + bones[i] + "\":" + V(anim.GetBoneTransform(bones[i]).position));
+            meta.Append("},\"rot\":{");
+            for (int i = 0; i < armBones.Length; i++) meta.Append((i > 0 ? "," : "") + "\"" + armBones[i] + "\":" + Q(anim.GetBoneTransform(armBones[i]).rotation));
+            meta.Append("},\"driven\":{");
+            bool fd = true;
+            foreach (var bn in drivenOrder)
+                foreach (var c in driven[bn].GetComponentsInChildren<Transform>(true))
+                {
+                    meta.Append((fd ? "" : ",") + "\"" + c.name + "\":{\"root\":\"" + bn + "\",\"pos\":" + V(c.position) + ",\"rot\":" + Q(c.rotation) + ",\"local_deg_from_rest\":" + Quaternion.Angle(restLocal[c], c.localRotation).ToString("R") + ",\"children\":" + c.childCount + "}");
+                    fd = false;
+                }
+            meta.Append("}}");
+        }
+        foreach (var kv in restLocal) kv.Key.localRotation = kv.Value;
+        shapesApplied.Append("}");
+        meta.Append("],\"shapes_applied\":" + shapesApplied.ToString() + "}");
+        File.WriteAllText(Path.Combine(outDir, "meta.json"), meta.ToString());
+        UnityEngine.Object.DestroyImmediate(go);
+        EditorApplication.Exit(0);
+    }
+
+    static byte[] ToBytes(int[] a) { var b = new byte[a.Length * 4]; Buffer.BlockCopy(a, 0, b, 0, b.Length); return b; }
+
+    // minimal parser for {"poses":[{"name":"x","muscles":{"k":v,...},"shapes":{...},"bones":{"Bone axis":deg,...}},...]}: no external JSON dependency in the editor script.
+    // Entries are delimited by their "name" keys, so an object is read only inside its own entry (an entry without "muscles" no longer swallows the next one's).
+    static List<PoseSpec> MiniParse(string t)
+    {
+        var res = new List<PoseSpec>();
+        int i = t.IndexOf("\"poses\"");
+        while ((i = t.IndexOf("\"name\"", i)) >= 0)
+        {
+            var ps = new PoseSpec();
+            int a = t.IndexOf('"', t.IndexOf(':', i) + 1) + 1, b = t.IndexOf('"', a);
+            ps.name = t.Substring(a, b - a);
+            int next = t.IndexOf("\"name\"", b); if (next < 0) next = t.Length;
+            foreach (var key in new[] { "muscles", "bones" })
+            {
+                int mi = t.IndexOf("\"" + key + "\"", b); if (mi < 0 || mi >= next) continue;
+                int ob = t.IndexOf('{', mi), cb = t.IndexOf('}', ob);
+                foreach (var pair in t.Substring(ob + 1, cb - ob - 1).Split(','))
+                {
+                    if (pair.Trim().Length == 0) continue;
+                    int c = pair.LastIndexOf(':');
+                    var k = pair.Substring(0, c).Trim().Trim('"'); var v = float.Parse(pair.Substring(c + 1).Trim(), System.Globalization.CultureInfo.InvariantCulture);
+                    if (key == "muscles") ps.m[k] = v; else ps.bones.Add(new KeyValuePair<string, float>(k, v));
+                }
+            }
+            res.Add(ps); i = next;
+        }
+        return res;
+    }
+}

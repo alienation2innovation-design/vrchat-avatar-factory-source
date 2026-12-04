@@ -1,0 +1,384 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barrios-a2i.local/schema/af-anatomy-contract-1.schema.json",
+  "title": "AF Anatomy Contract 1",
+  "description": "What an avatar's body ACTUALLY IS, declared once and reviewed by a human. Nothing here is inferred from a mesh and nothing here assumes a five-finger human hand. Gates read anatomy from this file, so a threshold written for five digits can never fire on a four-digit paw, and 'differs from a human' is never itself a failure. A Unity Humanoid slot is either MAPPED or DECLARED UNMAPPED WITH A REASON; there is no third state, and no code may invent a bone to fill one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contract_id",
+    "version",
+    "avatar_id",
+    "kind",
+    "coordinate_system",
+    "rest_pose",
+    "hands",
+    "arm_chains",
+    "unmapped_slots",
+    "motion_archetype"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-anatomy-contract/1"
+    },
+    "contract_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+      "description": "Stable id. A certificate names the contract id AND its hash, so an old certificate can always be re-read against the contract it was issued under."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "avatar_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "manifest": {
+      "type": "string",
+      "description": "Repo-relative path to the build manifest this contract cites. Cited, never copied: the manifest is the authority on which bones exist."
+    },
+    "kind": {
+      "enum": ["humanoid", "humanoid_derived", "non_humanoid"],
+      "description": "humanoid_derived is the honest label for Lord Zyvrax: a Unity Humanoid rig whose hand is not a human hand."
+    },
+    "motion_archetype": {
+      "type": "string",
+      "description": "contract_id of the motion contract that says which sweeps must run and which gates must be green."
+    },
+    "coordinate_system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_space", "up", "forward", "units"],
+      "properties": {
+        "source_space": {"enum": ["blender", "unity"]},
+        "up": {"enum": ["X", "Y", "Z", "-X", "-Y", "-Z"]},
+        "forward": {"enum": ["X", "Y", "Z", "-X", "-Y", "-Z"]},
+        "units": {"enum": ["m", "cm", "mm"]},
+        "side_sign": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Which axis direction is character LEFT, MEASURED on this rig rather than assumed. +X is character left on the Zyvrax rig, and the mirror tests depend on it.",
+          "required": ["axis", "left_is_positive", "measured_by"],
+          "properties": {
+            "axis": {"enum": ["X", "Y", "Z"]},
+            "left_is_positive": {"type": "boolean"},
+            "measured_by": {"type": "string"}
+          }
+        }
+      }
+    },
+    "rest_pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["space", "tolerance_deg"],
+      "description": "Unity takes the SUPPLIED rest pose as its muscle reference and runs no alignment step of its own, so what the rig rests in is an input to every retarget. Declared, then measured against.",
+      "properties": {
+        "space": {"enum": ["t_pose", "a_pose", "relaxed"]},
+        "tolerance_deg": {"type": "number", "minimum": 0, "maximum": 90},
+        "twist_tolerance_fraction": {
+          "type": "number", "minimum": 0, "maximum": 1,
+          "description": "How much of the twist range a resting limb may have spent before any animation plays."
+        },
+        "why": {"type": "string"}
+      }
+    },
+    "hands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sides", "symmetry", "digits"],
+      "properties": {
+        "sides": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "symmetry": {"enum": ["mirrored", "asymmetric", "partial"]},
+        "mirror_tolerance_mm": {"type": "number", "minimum": 0},
+        "digits": {
+          "type": "array",
+          "minItems": 0,
+          "items": {"$ref": "#/$defs/digit"}
+        },
+        "palm_bone": {
+          "type": "string",
+          "description": "Template for the bone that owns the palm. A palm vertex dominated by this bone carries no digit label, so it can never raise a cross-digit false positive -- q10's insight, kept."
+        }
+      }
+    },
+    "arm_chains": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["side", "shoulder", "upper", "lower", "hand"],
+        "properties": {
+          "side": {"type": "string", "minLength": 1},
+          "shoulder": {"type": "string", "minLength": 1},
+          "upper": {"type": "string", "minLength": 1},
+          "lower": {"type": "string", "minLength": 1},
+          "hand": {"type": "string", "minLength": 1},
+          "elbow_bend_axis": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Which way the elbow is ANATOMICALLY allowed to bend. A backwards elbow is a category error, not a magnitude, so this is a sign and not a tolerance.",
+            "required": ["local_axis", "positive_is_flexion"],
+            "properties": {
+              "local_axis": {"enum": ["X", "Y", "Z"]},
+              "positive_is_flexion": {"type": "boolean"},
+              "measured_by": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "unmapped_slots": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cite", "why", "expected_count"],
+      "description": "Unity Humanoid slots that are INTENTIONALLY empty. The slot list is CITED from the manifest rather than copied, because the manifest is what Unity is actually driven from and two copies of one list drift. `expected_count` is the cross-check that catches the drift.",
+      "properties": {
+        "cite": {
+          "type": "string",
+          "pattern": "^[^#]+#/.+$",
+          "description": "path#/json/pointer into the manifest, e.g. manifests/lord-zyvrax.json#/rig/unmapped_bones"
+        },
+        "why": {"type": "string", "minLength": 10},
+        "expected_count": {"type": "integer", "minimum": 0},
+        "approved_by": {"type": "string"},
+        "approved_utc": {"type": "string"}
+      }
+    },
+    "stature": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "WHAT COUNTS AS THIS AVATAR'S HEIGHT, declared rather than inferred from a bounding box. `c9_verify` took the maximum Z of the body mesh and called it `skull_top`; on Lord Zyvrax that is an EAR TIP, and the ears are 158.9mm of shell above his crown. Every stature-normalised ratio was therefore divided by a pair of ears -- which moved biacromial/stature from 0.29495 to 0.27028, across the 0.28 limit, from FAIL to PASS. A human's stature is measured to the vertex of the head; a hat does not make its wearer taller, and neither do these.",
+      "required": ["datum", "excludes", "measured_by"],
+      "properties": {
+        "datum": {
+          "enum": ["crown", "mesh_top", "bone"],
+          "description": "`crown` is the top of the head with the excluded regions removed -- the anthropometric reading. `mesh_top` is the bounding box, and is honest only on an avatar with nothing above its head."
+        },
+        "excludes": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "description": "Bone-name fragments whose dominated vertices are NOT part of stature: ears, horns, antennae, hair spikes, a crest. Named here so no measurement has to guess what is ornament."
+        },
+        "measured_by": {"type": "string", "minLength": 10},
+        "crown_m": {"type": "number", "exclusiveMinimum": 0},
+        "mesh_top_m": {"type": "number", "exclusiveMinimum": 0},
+        "why": {"type": "string"}
+      }
+    },
+    "viewpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "VRChat scales an avatar to its wearer from the VIEWPOINT, not from skeleton height. The viewpoint is therefore an input to reach, not only to floor placement, and its provenance is motion evidence. A changed viewpoint invalidates dependent placement and reach evidence.",
+      "required": ["cite", "space"],
+      "properties": {
+        "cite": {"type": "string", "pattern": "^[^#]+#/.+$"},
+        "space": {"enum": ["unity", "blender"]},
+        "space_cite": {"type": "string", "pattern": "^[^#]+#/.+$"},
+        "why": {"type": "string"}
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "what", "why", "approved_by", "utc"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "what": {"type": "string", "minLength": 1},
+          "why": {"type": "string", "minLength": 1},
+          "approved_by": {"type": "string", "minLength": 1},
+          "utc": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "notes": {"type": "string"}
+  },
+  "$defs": {
+    "digit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "joints", "physical", "humanoid_slot"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "joints": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "sides": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1},
+          "description": "Present only when this digit does not exist on every side of the hand set. Absent means all sides."
+        },
+        "physical": {
+          "type": "boolean",
+          "description": "true when the digit exists in the mesh and rig. A digit is never fabricated to fill a Humanoid slot."
+        },
+        "bone_name": {
+          "type": "string",
+          "description": "Template resolving to the rig bone, e.g. {side}{name}{joint}. Defaults to that."
+        },
+        "humanoid_slot": {
+          "type": ["string", "null"],
+          "description": "Template resolving to a Unity Humanoid slot, e.g. {side}{name}{joint}, or null for a physical digit that is deliberately not driven by the Humanoid rig."
+        },
+        "opposable": {
+          "enum": [true, false, "measured"],
+          "description": "'measured' means the value is carried WITH its evidence, because it was measured rather than assumed."
+        },
+        "opposition_axis": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The axis an opposable digit opposes ALONG, declared as a TARGET plus a derivation rather than as components. A literal vector is refused by construction: a rotation axis is a pseudo-vector, so a componentwise mirror drives one hand's thumb the wrong way, and the palm frame's own sign is side-dependent. Coexists with `opposability_evidence`, which records what the shipped rig MEASURES; this records what an authored digit is BUILT AGAINST. Neither replaces the other, and neither may be written by deleting the other.",
+          "required": ["status", "kind", "target", "derivation", "falsified_by"],
+          "properties": {
+            "status": {"type": "string", "minLength": 1},
+            "declared_by": {"type": "string"},
+            "utc": {"type": "string"},
+            "what": {"type": "string"},
+            "this_is_a_target_not_a_measurement": {"type": "string"},
+            "kind": {
+              "enum": ["derived"],
+              "description": "Only 'derived' is legal. There is deliberately no 'literal' kind: an axis typed into a contract is the failure this key exists to prevent."
+            },
+            "why_not_a_literal_vector": {"type": "object"},
+            "target": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "digit", "point"],
+              "properties": {
+                "kind": {"type": "string", "minLength": 1},
+                "digit": {"type": "string", "minLength": 1},
+                "point": {"type": "string", "minLength": 1},
+                "why": {"type": "string"},
+                "pose": {"type": "string"},
+                "not_the_palm": {"type": "string"}
+              }
+            },
+            "derivation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["function", "required_basis", "pivot", "reach"],
+              "properties": {
+                "function": {"type": "string", "minLength": 1},
+                "call": {"type": "string"},
+                "normal_must_be_omitted": {"type": "string"},
+                "required_basis": {"enum": ["tip-to-target"]},
+                "basis_is_an_assertion_not_a_hope": {"type": "string"},
+                "pivot": {"type": "string", "minLength": 1},
+                "reach": {"type": "string", "minLength": 1},
+                "formula": {"type": "string"},
+                "sign": {"type": "string"},
+                "frame_free": {"type": "string"}
+              }
+            },
+            "frame": {"type": "object"},
+            "what_this_does_not_establish": {"type": "object"},
+            "unblocks": {"type": "object"},
+            "falsified_by": {
+              "type": "array",
+              "minItems": 1,
+              "items": {"type": "string", "minLength": 1},
+              "description": "A declaration that cannot be falsified is not an instrument. At least one falsifier is required."
+            },
+            "derivation_exercised_on": {"type": "object"},
+            "requires_schema_change": {"type": "string"}
+          }
+        },
+        "curl_axis": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The hinge this digit CURLS about, declared as an OBJECTIVE plus a target plus a derivation and never as components. The same convention `opposition_axis` uses, deliberately not a second one. Without this key `factory/motion/poseproof.py`'s CONTRACT_AXES['CURL'] cites a FUNCTION rather than a contract key, so which of the two objectives `digit_axis.elect_closing_axis` offers -- palm-plane flexion or tip-to-target aim -- belongs to whoever calls the resolver and is never asserted. On Lord Zyvrax's Thumb the two candidates are 56.391 degrees apart and `fist` and `point` both drive one of them.",
+          "required": ["status", "kind", "objective", "target", "derivation", "falsified_by"],
+          "properties": {
+            "status": {"type": "string", "minLength": 1},
+            "declared_by": {"type": "string"},
+            "utc": {"type": "string"},
+            "what": {"type": "string"},
+            "kind": {
+              "enum": ["derived"],
+              "description": "Only 'derived' is legal, for the reason opposition_axis has no 'literal' kind: a rotation axis is a pseudo-vector, so reflect_X(axis_Right) equals MINUS axis_Left and a vector typed once and mirrored componentwise curls one hand the wrong way."
+            },
+            "objective": {
+              "enum": ["palm-plane-flexion", "tip-to-target"],
+              "description": "Which of digit_axis.elect_closing_axis's two objectives this digit closes under, and the whole point of the key. A FINGER FLEXES: its hinge is perpendicular to its own direction and lies in the palm plane. AN OPPOSABLE DIGIT AIMS: its hinge carries its tip at a target. digit_axis records that the two are not interchangeable and that it found that out the expensive way; this enum is what takes the choice away from the caller.",
+              "$comment": "The value here must equal derivation.required_basis: the objective is what is ASKED FOR and the basis is what elect_closing_axis REPORTS it produced, and a declaration whose two halves disagree can never resolve."
+            },
+            "why_not_a_literal_vector": {"type": "object"},
+            "target": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "point"],
+              "properties": {
+                "kind": {"type": "string", "minLength": 1},
+                "digit": {"type": "string", "minLength": 1},
+                "point": {"type": "string", "minLength": 1},
+                "why": {"type": "string"},
+                "pose": {"type": "string"},
+                "sets_the_sign_not_the_line": {"type": "string"},
+                "not_the_palm": {"type": "string"}
+              }
+            },
+            "normal": {"type": "object"},
+            "derivation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["function", "required_basis", "pivot", "reach"],
+              "properties": {
+                "function": {"type": "string", "minLength": 1},
+                "call": {"type": "string"},
+                "normal_must_be_omitted": {"type": "string"},
+                "normal_must_be_supplied": {"type": "string"},
+                "required_basis": {"enum": ["palm-plane-flexion", "tip-to-target"]},
+                "basis_is_an_assertion_not_a_hope": {"type": "string"},
+                "pivot": {"type": "string", "minLength": 1},
+                "reach": {"type": "string", "minLength": 1},
+                "formula": {"type": "string"},
+                "sign": {"type": "string"},
+                "frame_free": {"type": "string"}
+              }
+            },
+            "consistent_with": {"type": "object"},
+            "what_this_does_not_establish": {"type": "object"},
+            "derivation_exercised_on": {"type": "object"},
+            "unblocks": {"type": "object"},
+            "falsified_by": {
+              "type": "array",
+              "minItems": 1,
+              "items": {"type": "string", "minLength": 1},
+              "description": "A declaration that cannot be falsified is not an instrument. At least one falsifier is required."
+            }
+          }
+        },
+        "opposability_evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["opposable", "measured_by", "utc"],
+          "properties": {
+            "opposable": {"type": "boolean"},
+            "angle_deg": {"type": ["number", "null"]},
+            "lengths_mm": {
+              "type": "object",
+              "additionalProperties": {"type": "number"}
+            },
+            "measured_by": {"type": "string", "minLength": 1},
+            "utc": {"type": "string", "minLength": 1},
+            "why": {"type": "string"}
+          }
+        }
+      }
+    }
+  }
+}

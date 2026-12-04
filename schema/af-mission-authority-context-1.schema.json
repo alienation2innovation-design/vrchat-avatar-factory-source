@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "af-mission-authority-context-1",
+  "title": "Mission authority context",
+  "description": "What the mission IS: the projected graph, the rulings in force, the lineage. Deliberately SEPARATE from an attempt's admission and from its receipt. A single mixed context would have to be rewritten whenever any of the three moved, so a running lane's admission would be invalidated the moment a sibling lane finished, leaving only the choice between killing a healthy lane and not checking. It is built on an af-static-dag-projection/1 projection, never on a raw DAG document. Produced by factory/fidelity/context.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "avatar",
+    "milestone",
+    "projection_digest",
+    "projection_scope",
+    "ruling_digests",
+    "authority_events",
+    "utc",
+    "makes_no_claim_about",
+    "digest"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-mission-authority-context/1"
+    },
+    "avatar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "milestone": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lineage": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "projection_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Over the ALLOWLIST projection of the graph, never over the DAG file. The file's own hash moves when somebody edits a note and does not move when somebody edits `state` to advance the mission by typing."
+    },
+    "projection_scope": {
+      "type": "object",
+      "description": "Carried beside the digest, per the house rule in factory/fidelity/identity.py: a digest with no statement of what it covers is a number every reader interprets differently, and one of them is wrong."
+    },
+    "ruling_digests": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "description": "Rulings in force. Held HERE rather than inside the graph projection, so that a new ruling does not invalidate a running lane's graph binding."
+    },
+    "authority_events": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "makes_no_claim_about": {
+      "type": "string"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barrios-a2i.local/schema/af-instrument-contract-1.schema.json",
+  "title": "AF Instrument Contract 1",
+  "description": "What one MEASURE must demonstrate about itself before anything it produces may satisfy a gate. Wave 0 is the argument: `arm_range_sweep` reported `measured: true` for seven muscle groups and five of them returned the same constant, 35.538 degrees, which is neutral_offset_from_rest_deg. It was deterministic, it was symmetric, it ran cleanly, and it was worthless. This repository already refuses stale evidence, refuses UNMEASURED as PASS, and refuses a gate that stopped failing its own negative control -- and it had no way at all to refuse an instrument that reports a constant. GENERATED EVIDENCE IS NOT VALIDATED EVIDENCE. A certificate is about ONE artifact at ONE generation; this contract is about the INSTRUMENT, and it is what makes the certificate's numbers worth reading.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "instrument_id",
+    "version",
+    "implementation",
+    "produces",
+    "criticality",
+    "controls"
+  ],
+  "properties": {
+    "schema": {"const": "af-instrument-contract/1"},
+    "instrument_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$",
+      "description": "Namespaced like a sweep id: arm.range, arm.structure, reach.envelope, hand.forensics."
+    },
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "title": {"type": "string"},
+    "implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files"],
+      "description": "WHICH BYTES this contract describes. A certificate binds to these digests, so an instrument that was edited after certification is refused by comparison rather than by trust -- the same discipline the motion certificate applies to contracts.",
+      "properties": {
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+              "path": {"type": "string", "minLength": 1},
+              "sha256": {"type": ["string", "null"],
+                         "pattern": "^[0-9a-f]{64}$"},
+              "role": {"type": "string"}
+            }
+          }
+        },
+        "language": {"enum": ["python", "csharp", "blender_python"]},
+        "entry_point": {"type": "string"}
+      }
+    },
+    "produces": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What this instrument is responsible for. A gate whose facts come from an uncertified instrument reports UNMEASURED, never PASS, so this list is what connects the two.",
+      "properties": {
+        "sweeps": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "fact_keys": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1},
+          "description": "Dotted fact paths the gates read, e.g. arms.clavicle_span_fraction."
+        }
+      }
+    },
+    "criticality": {
+      "enum": ["CRITICAL", "SUPPORTING"],
+      "description": "A CRITICAL instrument must carry positive, sensitivity and discrimination controls or it can only be INSTRUMENT_UNDEMONSTRATED, and its facts enter a certificate as UNMEASURED. SUPPORTING instruments are held to whatever they declare."
+    },
+    "controls": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/control"}
+    },
+    "known_limitations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["what", "why"],
+        "properties": {
+          "what": {"type": "string", "minLength": 10},
+          "why": {"type": "string", "minLength": 10}
+        }
+      },
+      "description": "What this instrument CANNOT see, said out loud. Wave 0's observable was angle-from-horizontal, which is nearly blind to twist and to elbow flexion in a T-pose because that motion happens IN the horizontal plane. A limitation recorded here is a limitation somebody can act on; one that is not recorded is a false green waiting."
+    },
+    "notes": {"type": "string"}
+  },
+  "$defs": {
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["control_id", "kind", "input", "expect", "why"],
+      "properties": {
+        "control_id": {"type": "string", "minLength": 3},
+        "kind": {
+          "enum": ["positive", "negative", "sensitivity",
+                   "discrimination", "invariance", "independent_path"],
+          "description": "positive: on an input whose true value is known analytically, the instrument reports it within tolerance -- nothing in this repo proved a measure reads RIGHT, only that it reads. negative: on a known-bad input it reports the bad value (the existing Gate.fails_on rule, generalised). sensitivity: perturb the input by delta and the output must move -- a measure that ignores its input is exactly the Wave 0 failure. discrimination: N distinct inputs must produce N distinct outputs, which is what five muscle groups reporting one constant fails BY CONSTRUCTION, and it is the cheapest of the six. invariance: under a declared transform the output obeys a declared LAW. independent_path: a second implementation by different mathematics agrees within tolerance."
+        },
+        "input": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "How to obtain the input. A control that cannot be reproduced is an anecdote.",
+          "properties": {
+            "source": {"enum": ["fixture", "synthetic", "build", "replay"]},
+            "ref": {"type": "string"},
+            "perturbation": {"type": "object", "additionalProperties": true}
+          }
+        },
+        "expect": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The declared outcome. For `invariance` the LAW is mandatory and `equal` is refused on any rotational quantity -- a rotation is a pseudo-vector, so its mirror is about the mirrored axis by the OPPOSITE angle. Wave 0's broken sweep reported worst_mirror_gap_deg of exactly 0: a naive mirror check passed on garbage, and that is why this field asks for a law rather than an equality.",
+          "properties": {
+            "law": {
+              "enum": ["equal", "negate", "mirror_axis_negate_angle",
+                       "scale_linear", "invariant_under_rigid_motion",
+                       "moves_at_least", "all_distinct", "within_tolerance"]
+            },
+            "value": {},
+            "tolerance": {"type": "number", "minimum": 0},
+            "min_response": {
+              "type": "number",
+              "minimum": 0,
+              "description": "For `sensitivity`: the smallest output change that counts as responding to the input."
+            },
+            "min_margin": {
+              "type": "number",
+              "minimum": 0,
+              "description": "For `discrimination`: how far apart two outputs must be before they count as distinct, so near-identical is not quietly accepted as different."
+            },
+            "quantity_is_rotational": {
+              "type": "boolean",
+              "description": "Set true for angles and rotations. When true, `law: equal` under a mirror transform is REFUSED by the validator."
+            }
+          }
+        },
+        "why": {
+          "type": "string",
+          "minLength": 20,
+          "description": "What this control catches. A control nobody can explain is a control nobody will maintain."
+        },
+        "fails_on": {
+          "type": "object",
+          "additionalProperties": {},
+          "description": "For `negative`: build tag -> the value that build is known to measure. Carried over unchanged from Gate.fails_on."
+        }
+      }
+    }
+  }
+}

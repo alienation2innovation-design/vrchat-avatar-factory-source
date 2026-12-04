@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barrios-a2i.local/schema/af-chronicle-event-1.schema.json",
+  "title": "AF Chronicle Event 1",
+  "description": "One line of the factory's institutional memory. GENERALIZED, not invented: every field is carried over from an artefact this repo already wrote. The typed events, the enforced sequence and the atomic write come from `af-parity-ledger/1`; `supersedes` and the narrative `why` come from `af-pc-master-pointer/2`'s append-only `chain[]`; `request_text`, `revision_id`, `defect_classification` and `measurements_before/after` come from the one hand-made `z28-revision-r1/revision.json`; the scope-limited `decision` comes from `agents/approved/lord-beeruz-0.1.0-master.json`, whose `approves` field reads 'the LOOK, and nothing else.' IDENTITY, ORDERING AND TIME ARE THREE FIELDS. `event_id` is a deterministic UUIDv5 over (avatar_id, event_type, subject.sha256, logical_key) so that a retrying worker or a twice-run migration writes one row, not two. `seq` is the order, assigned by the writer -- 'Windows is at N-1' is a statement about order and neither a hash nor a UUID has one. `timestamp_utc` is wall clock and nothing depends on it for correctness. STATUS IS ABOUT EVIDENCE, NOT ABOUT GOOD NEWS: VERIFIED means hash-bound (and is refused without a subject sha256), REPORTED means asserted with a pointer but no hash -- which is what 13 of the 17 Lead notes migrate as -- UNKNOWN means neither, SUPERSEDED means a later event overtook it. A superseded event is never edited and never deleted, because how a wrong conclusion was disproven is often the most useful thing in the record. WORKERS DO NOT WRITE THIS FILE: a lane in an isolated worktree proposes events into its own namespace and the Lead admits them after re-deriving the subject hash, which is why `admitted_by` is restricted to lead/supervisor.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema_version",
+    "event_id",
+    "timestamp_utc",
+    "avatar_id",
+    "event_type",
+    "actor_type",
+    "status",
+    "provenance_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "af-chronicle-event/1"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "Deterministic UUIDv5. The version nibble is pinned to 5 so a time-random UUID cannot be passed off as an idempotency key."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Assigned by the writer at admission. Strictly increasing per avatar; a repeated or decreasing value means the log was rewritten, and a rewritten append-only log answers nothing. Excluded from provenance_digest because it is a property of the log, not of the event."
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "avatar_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "region_id": {
+      "type": "string",
+      "description": "The body region this event is about -- head, torso, shoulders, arms, elbows, forearms, wrists, hands, fingers, legs, knees, feet, tail. Present so region-level history and region-level approval can be asked for separately from the avatar's."
+    },
+    "revision_id": {
+      "type": "string",
+      "description": "Ties an event to one plain-English request from Gary through to its promotion or rejection. From z28's `revision_id`."
+    },
+    "workflow_version": {
+      "type": "string",
+      "description": "Which compiled workflow version produced this event, so an approved build's exact process is reconstructable."
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "generation_opened",
+        "platform_built",
+        "platform_uploaded",
+        "platform_server_confirmed",
+        "platform_attested",
+        "attestation_invalidated",
+        "rollback_to",
+        "note",
+        "human_test_requested",
+        "human_test_result",
+        "requested",
+        "classified",
+        "measured",
+        "authored",
+        "rendered",
+        "reviewed",
+        "runtime_identity",
+        "decided",
+        "certified",
+        "promoted",
+        "superseded",
+        "lesson_retained",
+        "visual_review_requested",
+        "product_states_reviewed",
+        "face_assembly_record",
+        "workflow_candidate_proposed",
+        "workflow_candidate_accepted",
+        "workflow_candidate_rejected",
+        "lane_launched",
+        "lane_collected",
+        "lease_acquired",
+        "lease_released",
+        "backend_unavailable",
+        "run_started"
+      ],
+      "description": "The first ten are `af-parity-ledger/1`'s events, carried over verbatim so the migration is a change of container and not a re-interpretation of any historical row. `authored` exists because moving a bone and authoring a surface had no way to be told apart in any record, which is how the limb chain accumulated five stages of scaling nobody could later distinguish from sculpting. `visual_review_requested` (added 2026-09-11) is the Lead filing a hash-bound Lord Z component review request; `requested` keeps its historical meaning, Gary in his own words. `product_states_reviewed` (added 2026-09-12) is Gary's local-console review of one product-state declaration digest; it resolves no visual gate."
+    },
+    "actor_type": {
+      "type": "string",
+      "enum": [
+        "gary",
+        "lead",
+        "worker",
+        "supervisor",
+        "instrument"
+      ]
+    },
+    "admitted_by": {
+      "type": "string",
+      "enum": [
+        "lead",
+        "supervisor"
+      ],
+      "description": "Who took responsibility for this event entering canonical history. A worker is deliberately not permitted: it proposes, the Lead admits. Excluded from provenance_digest -- it is a fact about the admission, not about the claim."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "VERIFIED",
+        "REPORTED",
+        "UNKNOWN",
+        "SUPERSEDED"
+      ],
+      "description": "How well the claim is bound to evidence. There is no fifth value, and missing evidence is never VERIFIED."
+    },
+    "subject": {
+      "type": "object",
+      "description": "The artefact this event is ABOUT.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Full length, always. A 12-character prefix is a display form; the approved-master record already carries a note about an earlier draft that pasted prefix-length values as if they were real hashes, which is exactly the failure a provenance record exists to prevent."
+        },
+        "git_revision": {
+          "type": "string"
+        }
+      }
+    },
+    "logical_key": {
+      "type": "string",
+      "description": "Distinguishes events that share a subject and are genuinely distinct -- two different probes over one candidate. Absent means they are the same event."
+    },
+    "input_artifacts": {
+      "$ref": "#/$defs/artifacts"
+    },
+    "output_artifacts": {
+      "$ref": "#/$defs/artifacts"
+    },
+    "measurements": {
+      "type": "object"
+    },
+    "test_results": {
+      "type": "object"
+    },
+    "visual_evidence": {
+      "$ref": "#/$defs/artifacts"
+    },
+    "runtime_evidence": {
+      "type": "object"
+    },
+    "authority": {
+      "type": "object",
+      "properties": {
+        "contract": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "PRIMARY",
+            "SUPPORTING",
+            "RESTRICTED_DIAGNOSTIC"
+          ],
+          "description": "The three levels `factory/limbref/contracts.py` already defines. Reused rather than re-spelled."
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "description": "A human decision, with its scope stated. Modelled on the approved master's `approves` field so a visual approval can never be read as a technical PASS, nor as authorization to publish.",
+      "required": [
+        "verdict",
+        "by",
+        "scope"
+      ],
+      "properties": {
+        "verdict": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 4,
+          "description": "What this decision covers AND what it does not, in words."
+        }
+      }
+    },
+    "supersedes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "event_ids this event overtakes. The superseded events are never edited; `superseded_by` is derived on read."
+    },
+    "why": {
+      "type": "string"
+    },
+    "provenance_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "sha256 over the canonical event minus provenance_digest, seq and admitted_by -- the three fields the log assigns rather than the author. An event that no longer hashes to this was edited after the fact."
+    }
+  },
+  "$defs": {
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "what": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

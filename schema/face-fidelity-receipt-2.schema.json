@@ -1,0 +1,549 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": true,
+  "$id": "https://garyos.local/schema/face-fidelity-receipt-2.schema.json",
+  "title": "face-fidelity-receipt/2",
+  "description": "NUMERIC fidelity evidence for ONE exact candidate. No verdict booleans: pass/fail is recomputed from the numbers against the contract's frozen thresholds, and the evidence is trusted only through a REGISTERED tool's operation record.",
+  "required": [
+    "schema",
+    "product",
+    "lineage",
+    "candidate",
+    "source",
+    "capture_manifest",
+    "camera_set_sha256",
+    "thresholds",
+    "thresholds_sha256",
+    "threshold_class",
+    "evidence",
+    "operation",
+    "operation_record",
+    "synthetic_control"
+  ],
+  "properties": {
+    "schema": {
+      "const": "face-fidelity-receipt/2"
+    },
+    "product": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lineage": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "capture_manifest": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "camera_set_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "thresholds": {
+      "type": "object"
+    },
+    "thresholds_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "threshold_class": {
+      "type": "object",
+      "description": "The NAMED frozen threshold class this measurement was judged under (source_copy_integrity | optimized_carrier) and the canonical hash of its three blocks plus (optimized_carrier) its channel_thresholds. The class also hashes appearance_thresholds.not_applicable (NOT_APPLICABLE + reason + reason_sha256; optimized_carrier only) and appearance_thresholds.source_facts (zero_emission source fact, re-derived by the reader from the source bytes). The reader judges under exactly this class; a missing, unknown, empty or mismatched class refuses.",
+      "required": [
+        "name",
+        "sha256"
+      ],
+      "properties": {
+        "name": {
+          "enum": [
+            "source_copy_integrity",
+            "optimized_carrier"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "cameras",
+        "normal_continuity",
+        "material_continuity",
+        "appearance",
+        "local_defects",
+        "registration"
+      ],
+      "properties": {
+        "cameras": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "source_capture",
+              "candidate_capture",
+              "measurements"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "source_capture": {
+                "type": "object",
+                "required": [
+                  "path",
+                  "sha256"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "candidate_capture": {
+                "type": "object",
+                "required": [
+                  "path",
+                  "sha256"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "measurements": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        },
+        "normal_continuity": {
+          "type": "object",
+          "properties": {
+            "p99_deg": {
+              "type": "number"
+            }
+          }
+        },
+        "material_continuity": {
+          "type": "object",
+          "properties": {
+            "mismatch_fraction": {
+              "type": "number"
+            }
+          }
+        },
+        "appearance": {
+          "type": "object",
+          "description": "Source-APPEARANCE evidence (unlit albedo / emissive / uv layers vs the approved Meshy GLB outside the transition mask). Numbers and hash bindings only; the reader recomputes the numbers from the bound layer files and pass/fail against the contract's frozen appearance_thresholds.",
+          "required": [
+            "tool",
+            "layers",
+            "thresholds",
+            "thresholds_sha256",
+            "source_binding_sha256",
+            "candidate_binding_sha256",
+            "bindings",
+            "cameras",
+            "global"
+          ],
+          "properties": {
+            "tool": {
+              "type": "object",
+              "required": [
+                "name",
+                "version"
+              ]
+            },
+            "layers": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "thresholds": {
+              "type": "object"
+            },
+            "thresholds_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "source_binding_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "candidate_binding_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "bindings": {
+              "type": "object",
+              "required": [
+                "source",
+                "candidate"
+              ]
+            },
+            "cameras": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "layers",
+                  "mask_sha256",
+                  "source_layers",
+                  "candidate_layers",
+                  "measurements"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "layers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "mask_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "source_layers": {
+                    "type": "object",
+                    "required": [
+                      "path",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "candidate_layers": {
+                    "type": "object",
+                    "required": [
+                      "path",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "measurements": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            },
+            "global": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "local_defects": {
+          "type": "object",
+          "description": "LOCAL-DEFECT evidence (factory.qa.face_local_defects): per-camera spatial numbers (tile means, connected components, detail ratios) over pixels visible in both captures outside the transition mask, with the hashes of the four bound capture files per camera. Numbers and bindings only; the reader recomputes every number and the pass/fail against the class's frozen local_defect_thresholds.",
+          "required": [
+            "schema",
+            "tool",
+            "thresholds",
+            "thresholds_sha256",
+            "spec_sha256",
+            "cameras"
+          ],
+          "properties": {
+            "schema": {
+              "const": "face-local-defects/1"
+            },
+            "tool": {
+              "type": "object",
+              "required": [
+                "name",
+                "version"
+              ]
+            },
+            "thresholds": {
+              "type": "object"
+            },
+            "thresholds_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "spec_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "cameras": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "bindings",
+                  "measurements"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "bindings": {
+                    "type": "object",
+                    "required": [
+                      "source_geometry_sha256",
+                      "candidate_geometry_sha256",
+                      "source_layers_sha256",
+                      "candidate_layers_sha256",
+                      "mask_sha256"
+                    ],
+                    "properties": {
+                      "source_geometry_sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      "candidate_geometry_sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      "source_layers_sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      "candidate_layers_sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      "mask_sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "measurements": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "continuity": {
+          "type": "object",
+          "description": "Continuity definition v2 (skin to skin, aperture interior and guard band excluded) the source captures froze and the numbers were measured under. A receipt without it, or with another version, is refused by the reader.",
+          "required": ["version", "definition_sha256", "frozen_sha256"],
+          "properties": {
+            "version": {"type": "string"},
+            "definition_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "frozen_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        },
+        "rim_gates": {
+          "type": "object",
+          "description": "The six aperture rim gates (factory.qa.face_rim_gates) per eye, with the bound carrier GLB, topology JSON and registration they were measured from. The reader re-derives every number and judges each gate against the hashed declared spec.",
+          "required": ["schema", "spec_sha256", "inputs", "sides"],
+          "properties": {
+            "schema": {"type": "string"},
+            "tool_version": {"type": "string"},
+            "spec_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "inputs": {"type": "object"},
+            "sides": {"type": "object"}
+          }
+        },
+        "channels": {
+          "type": "object",
+          "description": "optimized_carrier ONLY (a source_copy_integrity receipt carries none): the carrier channel measurements (factory.qa.face_carrier_bake.measure_channels). The channel limits are IN the hashed threshold class (channel_thresholds.max); the reader recomputes the channel verdict from these numbers against that class and refuses a missing/unknown/non-numeric/over-limit measurement, an open limit, or a limits_sha256 / candidate / source binding that is not the class's and the receipt's.",
+          "required": ["tool", "limits_sha256", "candidate_sha256", "source_sha256", "measurements"],
+          "properties": {
+            "tool": {"const": "factory.qa.face_carrier_bake.measure_channels"},
+            "limits_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "candidate_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "measurements": {"type": "object", "additionalProperties": {"type": "number"}}
+          }
+        },
+        "registration": {
+          "type": "object",
+          "description": "The hash-bound budget->source registration (4x4, glTF column-vector) applied to the candidate before geometry AND appearance were rasterised.",
+          "required": [
+            "kind",
+            "registration_id",
+            "role",
+            "source_sha256",
+            "target_sha256",
+            "matrix",
+            "matrix_sha256"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "budget_to_source",
+                "identity_synthetic_control"
+              ]
+            },
+            "registration_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "matrix_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "source_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "target_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "matrix": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4
+            }
+          }
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "required": [
+        "stage",
+        "plan_id",
+        "writer_id",
+        "operation_id"
+      ],
+      "properties": {
+        "stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plan_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "writer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "operation_record": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "synthetic_control": {
+      "type": "boolean"
+    }
+  }
+}

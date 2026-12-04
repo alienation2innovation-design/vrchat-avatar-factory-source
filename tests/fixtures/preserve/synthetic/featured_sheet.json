@@ -1,0 +1,50 @@
+{
+  "arrays": {
+    "F": {
+      "dtype": "int64",
+      "shape": [
+        3200,
+        3
+      ]
+    },
+    "V": {
+      "dtype": "float64",
+      "shape": [
+        1681,
+        3
+      ]
+    },
+    "class_boundary": {
+      "dtype": "int64",
+      "shape": [
+        36
+      ]
+    },
+    "face_class": {
+      "dtype": "int64",
+      "shape": [
+        3200
+      ]
+    },
+    "landmarks": {
+      "dtype": "float64",
+      "shape": [
+        3,
+        3
+      ]
+    },
+    "ridge_edges": {
+      "dtype": "int64",
+      "shape": [
+        49,
+        2
+      ]
+    }
+  },
+  "arrays_sha256": "106bd3725ba1aa7343ae280effd1434089a38e8c391ec724f73a38f8e805cd97",
+  "digest": "ce96b40081999b8266c044662853e305151a07445ddf137f11e3110ab35722ce",
+  "kind": "synthetic-source",
+  "schema": "af-preserve-array-package/1",
+  "source_sha256": "synthetic-source-000000000000000000000000000000000000000000000000",
+  "synthetic": true
+}

@@ -1,0 +1,48 @@
+{
+  "success": true,
+  "command": "editors",
+  "data": [
+    {
+      "version": "6000.7.0a5",
+      "alias": "6.7.0a5",
+      "architecture": "x86_64",
+      "default": false
+    },
+    {
+      "version": "6000.6.0b10",
+      "alias": "6.6.0b10",
+      "architecture": "x86_64",
+      "default": false
+    },
+    {
+      "version": "6000.3.23f1",
+      "alias": "6.3.23f1",
+      "architecture": "x86_64",
+      "default": false
+    },
+    {
+      "version": "6000.0.82f1",
+      "alias": "6.0.82f1",
+      "architecture": "x86_64",
+      "default": false
+    },
+    {
+      "version": "6000.5.10f1",
+      "alias": "6.5.10f1",
+      "architecture": "x86_64",
+      "location": "C:\\Program Files\\Unity\\Hub\\Editor\\6000.5.10f1\\Editor\\Unity.exe",
+      "modules": "Web",
+      "default": false
+    },
+    {
+      "version": "2022.3.22f1",
+      "alias": "",
+      "architecture": "x86_64",
+      "location": "C:\\Program Files\\Unity\\Hub\\Editor\\2022.3.22f1-x86_64\\Editor\\Unity.exe",
+      "modules": "Android, Android SDK & NDK Tools, OpenJDK",
+      "default": false
+    }
+  ],
+  "errors": [],
+  "warnings": []
+}

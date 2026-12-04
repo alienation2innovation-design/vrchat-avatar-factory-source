@@ -1,0 +1,881 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-component-intent-1",
+  "title": "Component item intent",
+  "description": "Item INTENT and regional behavior, bound BEFORE any surface is touched (gameplan milestone 1, order 2026-10-24 R1-R6). One record per item (trousers, sash, one rigid band ...) referenced by a component plan's optional `intent_records`. It is a plan-side contract, not a second configuration system: route states live beside the garment recipe in contracts/recipes/capabilities/garment-capabilities.json, and the frozen rulings the records are checked against live in contracts/components/lord-z/intent/frozen-rulings.json. Every numeric parameter is a `quantity`: value (or the literal UNKNOWN), unit, binding, provenance and a calibration example. UNKNOWN stays UNKNOWN.",
+  "type": "object",
+  "required": [
+    "schema",
+    "identity",
+    "authority",
+    "regions",
+    "anchors",
+    "openings_and_connections",
+    "shape_targets",
+    "layer_relations",
+    "qualification",
+    "route_request",
+    "unknowns"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "quantity": {
+      "type": "object",
+      "required": [
+        "value",
+        "unit",
+        "binding",
+        "provenance",
+        "calibration_example"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "const": "UNKNOWN"
+            }
+          ]
+        },
+        "unit": {
+          "enum": [
+            "m",
+            "mm",
+            "leg_units",
+            "fraction",
+            "deg",
+            "count",
+            "tris"
+          ]
+        },
+        "binding": {
+          "enum": [
+            "LANDMARK",
+            "PRODUCT",
+            "UNKNOWN",
+            "UNIVERSAL"
+          ],
+          "description": "LANDMARK: relative to named body landmarks. PRODUCT: bound to this product and its hashed assets. UNKNOWN: not established. UNIVERSAL is representable only so that it can be REFUSED (no universal waist height, cloth offset, thickness or triangle percentage)."
+        },
+        "provenance": {
+          "type": "string",
+          "minLength": 3
+        },
+        "calibration_example": {
+          "type": "string",
+          "minLength": 3
+        },
+        "uncertainty": {
+          "type": "object",
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unit": {
+              "enum": [
+                "m",
+                "mm",
+                "leg_units",
+                "fraction",
+                "deg",
+                "count",
+                "tris"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "hashed_path": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "behavior_class": {
+      "enum": [
+        "close_fit",
+        "loose_drape",
+        "structured",
+        "wrap_contact",
+        "rigid",
+        "articulated"
+      ]
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "af-component-intent/1"
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "product",
+        "lineage_id",
+        "component_id",
+        "item_id",
+        "item_kind",
+        "length_unit",
+        "body",
+        "coordinate_frame"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "product": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lineage_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "component_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "item_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,40}$"
+        },
+        "item_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "length_unit": {
+          "enum": [
+            "m",
+            "mm"
+          ]
+        },
+        "body": {
+          "$ref": "#/definitions/hashed_path"
+        },
+        "coordinate_frame": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "authority": {
+      "type": "object",
+      "required": [
+        "source",
+        "supporting_sheets",
+        "permitted_technical_changes",
+        "rulings"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "object",
+          "required": [
+            "kind",
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "kind": {
+              "enum": [
+                "MESHY_3D_SOURCE",
+                "DESIGN_PACK_SHEET",
+                "FACTORY_ASSET",
+                "NONE"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "supporting_sheets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/hashed_path"
+          }
+        },
+        "permitted_technical_changes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skin": {
+          "type": "object",
+          "required": [
+            "id",
+            "state"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "FINAL",
+                "PROVISIONAL",
+                "UNKNOWN"
+              ]
+            }
+          }
+        },
+        "rulings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "provenance"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "provenance": {
+                "type": "string",
+                "minLength": 3
+              }
+            }
+          }
+        }
+      }
+    },
+    "regions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "behavior_classes",
+          "zone_kind",
+          "construction"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,48}$"
+          },
+          "behavior_classes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/definitions/behavior_class"
+            }
+          },
+          "zone_kind": {
+            "enum": [
+              "fitted_waistband",
+              "billow",
+              "ease",
+              "gather",
+              "bridge",
+              "relief",
+              "band",
+              "drape",
+              "knot",
+              "tails",
+              "rigid",
+              "seat"
+            ]
+          },
+          "construction": {
+            "enum": [
+              "BODY_DERIVED_OFFSET",
+              "SHEET_PROFILE_SHAPED",
+              "OWNED_BAND",
+              "OWNED_CONSTRUCTED",
+              "FLAT_RELIEF",
+              "RIGID_SOURCE_FAITHFUL",
+              "SOURCE_FAITHFUL"
+            ]
+          },
+          "extent": {
+            "type": "object",
+            "required": [
+              "axis",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "axis": {
+                "enum": [
+                  "body_z",
+                  "item_local"
+                ]
+              },
+              "from": {
+                "oneOf": [
+                  {
+                    "$ref": "#/definitions/quantity"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "to": {
+                "oneOf": [
+                  {
+                    "$ref": "#/definitions/quantity"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            }
+          },
+          "hanging_layer": {
+            "type": "boolean"
+          },
+          "bone_owner": {
+            "type": "string"
+          },
+          "rigid_dimensions": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/definitions/quantity"
+            }
+          },
+          "attachment_seat": {
+            "type": "string"
+          },
+          "constraints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "source_distance_cap",
+                    "standoff_cap",
+                    "profile_gate",
+                    "cumulative_displacement_cap",
+                    "layer_cap",
+                    "clearance_floor",
+                    "rigidity",
+                    "slope_limit"
+                  ]
+                },
+                "limit": {
+                  "$ref": "#/definitions/quantity"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "basis": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "anchors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "landmark",
+          "evidence",
+          "confidence"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{1,48}$"
+          },
+          "landmark": {
+            "type": "string",
+            "minLength": 1
+          },
+          "frame": {
+            "enum": [
+              "body",
+              "item"
+            ]
+          },
+          "is_anatomical_landmark": {
+            "type": "boolean"
+          },
+          "derived_from": {
+            "type": "object",
+            "required": [
+              "formula",
+              "base",
+              "scale_by",
+              "factor"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "formula": {
+                "type": "string"
+              },
+              "base": {
+                "type": "string"
+              },
+              "scale_by": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "factor": {
+                "$ref": "#/definitions/quantity"
+              }
+            }
+          },
+          "designed_offset": {
+            "$ref": "#/definitions/quantity"
+          },
+          "uncertainty": {
+            "$ref": "#/definitions/quantity"
+          },
+          "crosscheck": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 3
+          },
+          "confidence": {
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "UNKNOWN"
+            ]
+          }
+        }
+      }
+    },
+    "openings_and_connections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "opening",
+              "free_border",
+              "seam",
+              "closure",
+              "pivot",
+              "attachment",
+              "bridge"
+            ]
+          },
+          "bridging": {
+            "enum": [
+              "ALLOWED",
+              "FORBIDDEN"
+            ]
+          },
+          "depth_authority": {
+            "type": "string"
+          },
+          "anchor": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "shape_targets": {
+      "type": "object",
+      "required": [
+        "silhouettes",
+        "ease",
+        "depth"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "silhouettes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "region",
+              "reference",
+              "sha256",
+              "axis_covered"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "region": {
+                "type": "string"
+              },
+              "reference": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "axis_covered": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "lateral",
+                    "depth"
+                  ]
+                }
+              },
+              "gives": {
+                "type": "string"
+              },
+              "does_not_give": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "ease": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "region",
+              "limit"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "region": {
+                "type": "string"
+              },
+              "limit": {
+                "$ref": "#/definitions/quantity"
+              },
+              "law": {
+                "enum": [
+                  "SMOOTHSTEP_SHEET_TO_BODY_HUG"
+                ],
+                "description": "How the half-width eases from the sheet-governed zone into the body offset across the region's extent (writer target AND detector corridor read the same law)."
+              },
+              "law_note": {
+                "type": "string"
+              },
+              "slope_limit": {
+                "$ref": "#/definitions/quantity"
+              },
+              "lower_slack": {
+                "$ref": "#/definitions/quantity"
+              },
+              "law_lead_in": {
+                "$ref": "#/definitions/quantity"
+              },
+              "end_blend": {
+                "$ref": "#/definitions/quantity"
+              },
+              "ring_pel_lo": {
+                "$ref": "#/definitions/quantity"
+              },
+              "ring_leg_hi": {
+                "$ref": "#/definitions/quantity"
+              },
+              "leg_fade_from": {
+                "$ref": "#/definitions/quantity"
+              },
+              "leg_fade_to": {
+                "$ref": "#/definitions/quantity"
+              },
+              "pel_fade_from": {
+                "$ref": "#/definitions/quantity"
+              },
+              "pel_fade_to": {
+                "$ref": "#/definitions/quantity"
+              },
+              "pel_fit_zero": {
+                "$ref": "#/definitions/quantity"
+              },
+              "depth_blend": {
+                "$ref": "#/definitions/quantity"
+              }
+            }
+          }
+        },
+        "depth": {
+          "type": "object",
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "enum": [
+                "KNOWN",
+                "UNKNOWN"
+              ]
+            },
+            "authority": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "layer_relations": {
+      "type": "object",
+      "required": [
+        "substrate",
+        "relations",
+        "local_crossings"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "substrate": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "upper",
+              "lower",
+              "relation"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "upper": {
+                "type": "string"
+              },
+              "lower": {
+                "type": "string"
+              },
+              "relation": {
+                "enum": [
+                  "OVER",
+                  "CONTACT",
+                  "SEPARATE"
+                ]
+              },
+              "overlap_min": {
+                "$ref": "#/definitions/quantity"
+              },
+              "fitted_over": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "local_crossings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "at",
+              "order"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "order": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "string"
+                },
+                "description": "top-most first"
+              }
+            }
+          }
+        }
+      }
+    },
+    "qualification": {
+      "type": "object",
+      "required": [
+        "platform",
+        "motion_requirements",
+        "tolerances",
+        "budget",
+        "repair_limits"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "PC_GOOD",
+              "QUEST_3"
+            ]
+          }
+        },
+        "motion_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tolerances": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "limit"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "limit": {
+                "$ref": "#/definitions/quantity"
+              },
+              "basis": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "budget": {
+          "type": "object",
+          "required": [
+            "allocation_row",
+            "item_tris",
+            "plan_total_tris"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "allocation_row": {
+              "type": "string"
+            },
+            "item_tris": {
+              "$ref": "#/definitions/quantity"
+            },
+            "plan_total_tris": {
+              "$ref": "#/definitions/quantity"
+            }
+          }
+        },
+        "repair_limits": {
+          "type": "object",
+          "required": [
+            "local_repairs_max",
+            "route_reconsiderations_max",
+            "then",
+            "paid_retry_authority",
+            "revalidate_final_state_together"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "local_repairs_max": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "route_reconsiderations_max": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "then": {
+              "const": "ESCALATE_WITH_EVIDENCE"
+            },
+            "paid_retry_authority": {
+              "const": false
+            },
+            "revalidate_final_state_together": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "route_request": {
+      "type": "object",
+      "required": [
+        "route_id",
+        "claimed_state"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "route_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "claimed_state": {
+          "enum": [
+            "EXPERIMENTAL",
+            "VERIFIED_FOR_PROFILE"
+          ]
+        }
+      }
+    },
+    "unknowns": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 3
+      }
+    }
+  }
+}

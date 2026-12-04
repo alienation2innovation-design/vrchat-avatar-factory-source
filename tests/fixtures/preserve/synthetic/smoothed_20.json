@@ -1,0 +1,25 @@
+{
+  "arrays": {
+    "F": {
+      "dtype": "int64",
+      "shape": [
+        3200,
+        3
+      ]
+    },
+    "V": {
+      "dtype": "float64",
+      "shape": [
+        1681,
+        3
+      ]
+    }
+  },
+  "arrays_sha256": "a65d46957fa7e89e45872ce89cd73e652afe7368f1e8b251ca06f555d164ed33",
+  "class": "smoothing",
+  "digest": "af28f5ff33c76610443c591a01e4f928e537f79ee964513f2a3d16e69b46bdd4",
+  "kind": "synthetic-candidate",
+  "schema": "af-preserve-array-package/1",
+  "source_sha256": "synthetic-source-000000000000000000000000000000000000000000000000",
+  "synthetic": true
+}

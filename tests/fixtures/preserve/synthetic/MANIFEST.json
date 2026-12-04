@@ -1,0 +1,13 @@
+{
+  "generator": "tests/fixtures/preserve/synthetic/gen.py",
+  "packages": {
+    "covered_patch": "3c79c3aa915d76053e4e70a7de5c040f67dfe0ecdf4ebaa5960604267185fd6b",
+    "decimated_0_3": "af578549fe651392cdcf0a5f2c9c22358493382dd60217097defb0cf6285e6a0",
+    "featured_sheet": "ce96b40081999b8266c044662853e305151a07445ddf137f11e3110ab35722ce",
+    "local_loss_bump_a": "c00c7049c9ee2ce8a3b07e4852ce885962732bc4e703bedc51739c4c63804e8d",
+    "resampled_rings": "6cd1733d19059d620d0d95a8c1daaf10a9c350e53ab1e3cf2bc288720a248861",
+    "smoothed_20": "af28f5ff33c76610443c591a01e4f928e537f79ee964513f2a3d16e69b46bdd4",
+    "two_domain_strip": "f8f8f5f9eeda6088a68b81571339bd1f4b9152336061cf4cf87f43709d63080b"
+  },
+  "schema": "af-preserve-synthetic-manifest/1"
+}

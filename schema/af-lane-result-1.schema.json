@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barrios-a2i.local/schema/af-lane-result-1.schema.json",
+  "title": "AF Lane Result 1",
+  "description": "What ONE lane reports back, in a shape the Lead can read mechanically. Derived from the 41 free-form result.json documents lanes had already written, not invented: `deliberately_not_done` appeared in 40 of them and `assumptions` in 39, while the pass/fail fact was split across `status` (14), `outcome` (6) and `verdict` (5) -- so the Lead could not answer 'which lanes passed?' without reading 41 differently-shaped files. The prose fields are REQUIRED rather than dropped, because they were the most consistently written thing in the corpus and they are what a reviewer actually needs. A lane approves NOTHING: `approves` exists so that claim is made explicitly and can be refused, the way rc1/ledger.py already refuses a record that claims human approval.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema_version",
+    "task_id",
+    "outcome",
+    "headline",
+    "produced",
+    "tests",
+    "assumptions",
+    "deliberately_not_done",
+    "open_for_the_lead",
+    "blockers",
+    "approves",
+    "rights"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "af-lane-result/1"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+      "description": "Must equal the manifest's task_id. A result that names another lane is a filing error, and the broker refuses it."
+    },
+    "wave_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "milestone": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "role": {
+      "enum": [
+        "avatar-lead",
+        "candidate-worker",
+        "qa-auditor",
+        "render-review"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "DELIVERED",
+        "PARTIAL",
+        "BLOCKED",
+        "REFUSED"
+      ],
+      "description": "DELIVERED: every required output exists and the lane stands behind it. PARTIAL: some of the brief was done and the rest is named in deliberately_not_done. BLOCKED: an external dependency stopped it. REFUSED: the lane declined the brief and said why. There is no 'SUCCESS' and no bare boolean -- a lane that half-worked must be able to say so without lying in either direction."
+    },
+    "headline": {
+      "type": "string",
+      "minLength": 20,
+      "description": "One sentence: what actually happened. This is the line the Lead's consolidated report prints, so it must carry the finding rather than the activity."
+    },
+    "produced": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "what"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "what": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      },
+      "description": "What this lane made, each with a sentence saying what it is. Hashes are optional here because the broker records the authoritative ones for required_outputs at finish; a hash written here that disagrees with the broker's is a reported conflict, not a silent overwrite."
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "exit_code"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exit_code": {
+            "type": "integer"
+          },
+          "passed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "failed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "skipped": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "The command AND its exit code, because a test summary without an exit code is a claim. May be empty only when the lane genuinely ran none, and the Lead's report says so out loud rather than reading empty as green."
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 5
+      }
+    },
+    "deliberately_not_done": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 5
+      },
+      "description": "Scope the lane chose not to take. The single most consistently written field in the prior corpus, and the one that stops a partial delivery reading as a complete one."
+    },
+    "open_for_the_lead": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item",
+          "why"
+        ],
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 5
+          },
+          "why": {
+            "type": "string",
+            "minLength": 10
+          }
+        }
+      },
+      "description": "Decisions this lane is NOT entitled to make. These aggregate into the Lead's one report as the list of things a human must settle."
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "what",
+          "why"
+        ],
+        "properties": {
+          "what": {
+            "type": "string",
+            "minLength": 5
+          },
+          "why": {
+            "type": "string",
+            "minLength": 10
+          },
+          "needs": {
+            "type": "string",
+            "enum": [
+              "human_ruling",
+              "another_lane",
+              "external",
+              "unclassified"
+            ],
+            "description": "WHO CAN CLEAR THIS. Optional, and its absence means UNCLASSIFIED rather than 'nobody' -- 303 blocker rows across 37 lanes predate this field and none of them is retroactively classified here. `human_ruling` is the only value the board escalates, and it is the only structured way a lane can say 'only Gary can clear this'. Before this field existed, z20-o4-repair discovered that the corrected O4 metric falsifies its own 45-degree floor, wrote that correctly into its result, and `af-lead` went on reporting 'nothing is left to do' -- because nothing read `blockers` at all. The prose said 'a ruling from Gary'; scanning for that phrase would be the same prose-as-evidence defect the census just shed."
+          },
+          "decision_id": {
+            "type": "string",
+            "minLength": 3,
+            "description": "The id this blocker becomes in `human_decisions_outstanding`, e.g. 'HUMAN:o4-lower-bound'. Lets a ruling be matched to the blocker it answers instead of being re-raised every time the board is built."
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "what"
+        ],
+        "properties": {
+          "what": {
+            "type": "string",
+            "minLength": 10
+          },
+          "measured": {},
+          "where": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "approves": {
+      "type": "string",
+      "minLength": 4,
+      "description": "What this lane approves. The answer is always nothing: a lane produces candidates and evidence, and the human gate is Gary. The field exists so the claim is explicit and checkable -- laneresult.py refuses approval-claiming language here, the way rc1/ledger.py refuses it in a campaign record."
+    },
+    "rights": {
+      "type": "string",
+      "minLength": 4,
+      "description": "The licensing/rights position of whatever this lane produced, or an explicit statement that it produced nothing with a rights dimension. UNKNOWN is a legitimate answer and fails closed downstream; silence is not."
+    },
+    "digests": {
+      "type": "object"
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

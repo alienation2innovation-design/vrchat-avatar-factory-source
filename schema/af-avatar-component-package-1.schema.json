@@ -1,0 +1,110 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-avatar-component-package-1",
+  "title": "Immutable component package pin",
+  "description": "The committed version pin of one frozen component package: candidate id and full digest, the foundation digest it was authored against, every member's digest, the package digest, the iteration receipt digest and the chronicle event id of Gary's VERIFIED_APPROVAL. Bytes live under builds/_components/...; this pin is what assembly rehashes.",
+  "type": "object",
+  "required": [
+    "schema",
+    "avatar_id",
+    "lineage_id",
+    "component_id",
+    "candidate_id",
+    "candidate_sha256",
+    "foundation_sha256",
+    "iteration",
+    "sequence",
+    "members",
+    "package_digest",
+    "receipt_sha256",
+    "visual_decision_event_id"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "const": "af-avatar-component-package/1"
+    },
+    "avatar_id": {
+      "const": "lord-z"
+    },
+    "lineage_id": {
+      "const": "lord-z-full-rebuild-v1"
+    },
+    "component_id": {
+      "type": "string",
+      "enum": [
+        "head-face-ears",
+        "neck-shoulders",
+        "torso-back-pelvis",
+        "upper-arms-elbows",
+        "forearms-wrists",
+        "hands-digits",
+        "thighs-knees",
+        "lower-legs-ankles-feet",
+        "tail",
+        "upper-garments",
+        "trousers-sash-panels",
+        "accessories"
+      ]
+    },
+    "candidate_id": {
+      "type": "string",
+      "pattern": "^lord-z-[a-z-]+-i[0-9]{3}-[0-9a-f]{8}$"
+    },
+    "candidate_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "foundation_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "iteration": {
+      "type": "string",
+      "pattern": "^i[0-9]{3}$"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "members": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "package_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "visual_decision_event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "supersedes": {
+      "type": [
+        "object",
+        "null"
+      ]
+    }
+  }
+}

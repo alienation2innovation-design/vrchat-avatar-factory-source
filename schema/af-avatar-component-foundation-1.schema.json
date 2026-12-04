@@ -1,0 +1,542 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-avatar-component-foundation-1",
+  "title": "Shared avatar foundation",
+  "description": "One foundation before any visible authoring: scale, frames, rest pose, chirality, skeleton roots, every interface between the twelve components with station/plane/perimeter/normal/local frame/protected band, surface ownership, underlying body coverage, review cameras and PC budgets. Every value derives from a measurement receipt the document names by hash; an unknown value is the literal UNMEASURED and is listed under `unmeasured`. The document never stores its own digest.",
+  "type": "object",
+  "required": [
+    "schema",
+    "avatar_id",
+    "lineage_id",
+    "units",
+    "measurement",
+    "coordinate_system",
+    "rest_pose",
+    "scale",
+    "chirality",
+    "skeleton_roots",
+    "components",
+    "dependencies",
+    "interfaces",
+    "protected_regions",
+    "surface_ownership",
+    "underlying_body_coverage",
+    "review_cameras",
+    "budgets",
+    "unmeasured"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "af-avatar-component-foundation/1"
+    },
+    "avatar_id": {
+      "const": "lord-z"
+    },
+    "lineage_id": {
+      "const": "lord-z-full-rebuild-v1"
+    },
+    "source_status": {
+      "const": "SUPERSEDED_SOURCE_NOT_FOR_ASSEMBLY"
+    },
+    "source_supersession_event_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "units": {
+      "const": "m"
+    },
+    "measurement": {
+      "type": "object",
+      "required": [
+        "receipt_path",
+        "receipt_sha256",
+        "sources"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "receipt_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receipt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "source_id",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "source_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "coordinate_system": {
+      "type": "object",
+      "required": [
+        "blender",
+        "unity",
+        "conversion"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "blender": {
+          "type": "object"
+        },
+        "unity": {
+          "type": "object"
+        },
+        "conversion": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "rest_pose": {
+      "type": "object",
+      "required": [
+        "convention"
+      ],
+      "properties": {
+        "convention": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "scale": {
+      "type": "object",
+      "required": [
+        "raw_height_m",
+        "target_stature_m",
+        "scale_factor",
+        "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "raw_height_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "target_stature_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "scale_factor": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "chirality": {
+      "type": "object",
+      "required": [
+        "character_left_is",
+        "verified_by",
+        "left_hand_derivation"
+      ],
+      "properties": {
+        "character_left_is": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verified_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "left_hand_derivation": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "skeleton_roots": {
+      "type": "object"
+    },
+    "components": {
+      "type": "array",
+      "minItems": 12,
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "head-face-ears",
+          "neck-shoulders",
+          "torso-back-pelvis",
+          "upper-arms-elbows",
+          "forearms-wrists",
+          "hands-digits",
+          "thighs-knees",
+          "lower-legs-ankles-feet",
+          "tail",
+          "upper-garments",
+          "trousers-sash-panels",
+          "accessories"
+        ]
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "head-face-ears",
+            "neck-shoulders",
+            "torso-back-pelvis",
+            "upper-arms-elbows",
+            "forearms-wrists",
+            "hands-digits",
+            "thighs-knees",
+            "lower-legs-ankles-feet",
+            "tail",
+            "upper-garments",
+            "trousers-sash-panels",
+            "accessories"
+          ]
+        }
+      }
+    },
+    "interfaces": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "kind",
+          "between",
+          "owner",
+          "protected_band_m",
+          "station",
+          "plane_normal",
+          "perimeter_m",
+          "local_frame"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "seam",
+              "attachment"
+            ]
+          },
+          "between": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "enum": [
+                "head-face-ears",
+                "neck-shoulders",
+                "torso-back-pelvis",
+                "upper-arms-elbows",
+                "forearms-wrists",
+                "hands-digits",
+                "thighs-knees",
+                "lower-legs-ankles-feet",
+                "tail",
+                "upper-garments",
+                "trousers-sash-panels",
+                "accessories"
+              ]
+            }
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "head-face-ears",
+              "neck-shoulders",
+              "torso-back-pelvis",
+              "upper-arms-elbows",
+              "forearms-wrists",
+              "hands-digits",
+              "thighs-knees",
+              "lower-legs-ankles-feet",
+              "tail",
+              "upper-garments",
+              "trousers-sash-panels",
+              "accessories"
+            ]
+          },
+          "protected_band_m": {
+            "type": "number",
+            "minimum": 0
+          },
+          "station": {
+            "type": "object",
+            "required": [
+              "z_m",
+              "method",
+              "confidence"
+            ],
+            "additionalProperties": true,
+            "properties": {
+              "z_m": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "const": "UNMEASURED"
+                  }
+                ]
+              },
+              "method": {
+                "type": "string",
+                "minLength": 1
+              },
+              "confidence": {
+                "enum": [
+                  "HIGH",
+                  "MEDIUM",
+                  "LOW",
+                  "UNMEASURED"
+                ]
+              }
+            }
+          },
+          "plane_normal": {
+            "anyOf": [
+              {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "const": "UNMEASURED"
+              }
+            ]
+          },
+          "perimeter_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "const": "UNMEASURED"
+              }
+            ]
+          },
+          "local_frame": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "origin_m",
+                  "x",
+                  "y",
+                  "z"
+                ],
+                "properties": {
+                  "origin_m": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "x": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "y": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "z": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                }
+              },
+              {
+                "const": "UNMEASURED"
+              }
+            ]
+          },
+          "measured": {
+            "type": "object"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "protected_regions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "bands"
+        ],
+        "properties": {
+          "bands": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "surface_ownership": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "underlying_body_coverage": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "body_regions",
+          "status"
+        ],
+        "properties": {
+          "body_regions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "status": {
+            "enum": [
+              "TO_BE_AUTHORED",
+              "AUTHORED",
+              "ABSENT_IN_SOURCE"
+            ]
+          }
+        }
+      }
+    },
+    "review_cameras": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "position_m",
+          "look_at_m",
+          "focal_mm"
+        ],
+        "properties": {
+          "position_m": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number"
+            }
+          },
+          "look_at_m": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number"
+            }
+          },
+          "focal_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    },
+    "budgets": {
+      "type": "object",
+      "required": [
+        "triangles",
+        "materials",
+        "texture_memory_mb",
+        "bones",
+        "blendshapes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "triangles": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "materials": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "texture_memory_mb": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bones": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "blendshapes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "unmeasured": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "slices": {
+      "type": "object"
+    },
+    "landmarks": {
+      "type": "object"
+    },
+    "why": {
+      "type": "string"
+    }
+  }
+}

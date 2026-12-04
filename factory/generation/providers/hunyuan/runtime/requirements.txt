@@ -1,0 +1,58 @@
+# The isolated runtime for this provider. SHAPE ONLY.
+#
+# This tree is installed into a venv OUTSIDE the repository. It must
+# never be installed into the factory's interpreter: the factory depends
+# on jsonschema and nothing else, and that is the property that lets a
+# neural provider be swapped out without touching the factory.
+#
+# torch/torchvision come from the cu128 index, NOT PyPI. Stock wheels
+# have historically shipped without sm_120 kernels, and on a Blackwell
+# card the failure is a kernel launch error at first real use rather
+# than an availability flag -- which is why the environment probe does
+# a real matmul instead of trusting torch.cuda.is_available().
+#
+#   pip install --index-url https://download.pytorch.org/whl/cu128 \
+#       torch==2.8.0+cu128 torchvision==0.23.0+cu128
+#
+# NOT INSTALLED, deliberately:
+#   custom_rasterizer, DifferentiableRenderer  -- compiled CUDA
+#       extensions belonging to the TEXTURE path. A shape-only run
+#       never builds them, and this lane does not hand-compile CUDA.
+#   diso  -- compiled differentiable iso-surface extractor. We use
+#       scikit-image marching cubes (mc_algo="mc") instead.
+#   rembg/onnxruntime  -- background removal. The subject mask comes
+#       from the reference pack, which was measured, rather than from a
+#       general-purpose matting model that has never seen this sheet.
+#   pymeshlab  -- optional mesh post-processing. N1 records the raw
+#       generated topology; decimating before anyone has looked at it
+#       would hide what the model actually produced.
+
+torch==2.8.0+cu128
+torchvision==0.23.0+cu128
+
+diffusers==0.31.0
+transformers==4.46.3
+accelerate==1.1.1
+huggingface_hub==0.26.2
+safetensors==0.4.5
+tokenizers==0.20.3
+
+einops==0.8.0
+omegaconf==2.3.0
+tqdm==4.67.1
+
+numpy==2.2.6
+scipy==1.14.1
+scikit-image==0.24.0
+trimesh==4.12.2
+pillow==11.0.0
+opencv-python-headless==4.10.0.84
+PyYAML==6.0.2
+
+# Required only because the upstream shape package's `__init__` imports
+# its postprocessors module, which imports pymeshlab at module level.
+# Nothing in this lane CALLS it -- N1 records the raw generated topology
+# rather than decimating it before anyone has looked at it -- but the
+# import cannot be bypassed, because importing any submodule executes
+# the parent package's `__init__` first.
+pymeshlab==2023.12.post3

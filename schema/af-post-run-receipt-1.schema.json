@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "af-post-run-receipt-1",
+  "title": "Post-run receipt",
+  "description": "The whole evidence chain bound inside ONE digest: certificate, admission, task, attempt, run, artefact ids, artefact byte hashes and disposition. Every one of them is inside the digest, so none can be swapped without breaking it -- which matters because tools/af/broker.py records this digest independently in the broker state, and that independent anchor is what makes replacing the receipt AND the lane result together still fail. The outcome vocabulary retains af-lane-result/1's four values exactly and adds QUARANTINED_UNMEASURED; FAILED is deliberately absent, because an earlier draft invented it and silently dropped BLOCKED and REFUSED, which do not mean the same thing. Produced by factory/fidelity/context.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "pre_run_digest",
+    "mission_authority_digest",
+    "task_id",
+    "attempt_id",
+    "run_id",
+    "outcome",
+    "certificate_digest",
+    "artifact_ids",
+    "artifact_byte_hashes",
+    "artifact_disposition",
+    "utc",
+    "digest"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-post-run-receipt/1"
+    },
+    "pre_run_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "mission_authority_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attempt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outcome": {
+      "enum": [
+        "DELIVERED",
+        "PARTIAL",
+        "BLOCKED",
+        "REFUSED",
+        "QUARANTINED_UNMEASURED"
+      ]
+    },
+    "certificate_digest": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      ]
+    },
+    "artifact_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "artifact_byte_hashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "description": "Exactly the declared artifact_ids, no more and no fewer. An artefact with no hash cannot be proved to be the one produced; a hash for something undeclared is either a typo or a smuggled deliverable."
+    },
+    "artifact_disposition": {
+      "enum": [
+        "ADOPTABLE",
+        "NON_ADOPTABLE",
+        "QUARANTINED",
+        "UNKNOWN"
+      ]
+    },
+    "utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

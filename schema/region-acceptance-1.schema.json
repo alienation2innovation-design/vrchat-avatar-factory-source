@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garyos.local/schema/region-acceptance-1.schema.json",
+  "title": "region-acceptance/1",
+  "description": "REGION_ACCEPTED record: a separate supported operation binding one region packet to a human verdict reference. A technical diagnostic pass never produces this by itself.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema", "state", "product", "lineage", "side", "packet_sha256", "source_sha256", "control_set_hash", "verdict_ref"],
+  "properties": {
+    "schema": {"const": "region-acceptance/1"},
+    "state": {"const": "REGION_ACCEPTED"},
+    "product": {"type": "string", "minLength": 1},
+    "lineage": {"type": "string", "minLength": 1},
+    "side": {"enum": ["left", "right"]},
+    "packet_sha256": {"$ref": "#/$defs/sha256"},
+    "source_sha256": {"$ref": "#/$defs/sha256"},
+    "control_set_hash": {"$ref": "#/$defs/sha256"},
+    "verdict_ref": {"type": "string", "minLength": 1, "pattern": "[^\\s]"},
+    "superseded_by": {"type": ["string", "null"]},
+    "synthetic_control": {"type": "boolean"}
+  },
+  "$defs": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+}

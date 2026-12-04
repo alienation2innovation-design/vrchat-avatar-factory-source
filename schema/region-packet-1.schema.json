@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garyos.local/schema/region-packet-1.schema.json",
+  "title": "region-packet/1",
+  "description": "Sidecar/GLB marker of a REGION_ONLY packet. A region packet is never a complete face, never certifiable, never avatar readiness. A packet that declares packet_format region-packet-index/1 (docs/afgen/relay-baseline/PACKET-FORMAT.md) must carry every producer-eligibility field; a packet without packet_format stays a valid v1 region packet (reviewable) but the complete-face producer refuses it.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema", "packet_kind", "authored_sides", "result_kind", "certifiable", "source_sha256"],
+  "properties": {
+    "schema": {"const": "region-packet/1"},
+    "packet_kind": {"const": "REGION_ONLY"},
+    "product": {"type": "string", "minLength": 1},
+    "lineage": {"type": "string", "minLength": 1},
+    "authored_sides": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["left", "right"]}},
+    "result_kind": {"enum": ["FOCUSED_DIAGNOSTIC_PENDING", "FOCUSED_DIAGNOSTIC_PASS", "FOCUSED_DIAGNOSTIC_FAIL"], "description": "PENDING only in the GLB-embedded marker (sealed before the gates finish); the sidecar carries the final PASS/FAIL kind."},
+    "certifiable": {"const": false},
+    "source_sha256": {"$ref": "#/$defs/sha256"},
+    "candidate_sha256": {"$ref": "#/$defs/sha256"},
+    "control_set_hash": {"$ref": "#/$defs/sha256"},
+    "synthetic_control": {"type": "boolean"},
+    "packet_format": {"const": "region-packet-index/1", "description": "Declares the explicit packet-to-interface index map, replaced-interface declarations and registration identity."},
+    "interface_sha256": {"$ref": "#/$defs/sha256", "description": "The exact reviewed interface the packet's index map and replaced-face ids refer to."},
+    "index_map_sha256": {"$ref": "#/$defs/sha256", "description": "Content hash of the npz vertex_index_map plus the explicit window_vertex_ids / replaced_interface_faces / boundary_directed_edges / n_interface (face_producer.index_map_content_sha256)."},
+    "index_map_file": {"const": "relay-eye-author.npz"},
+    "registration_id": {"$ref": "#/$defs/sha256", "description": "sha256 over the budget<->source transform bytes, the registration role and the source and target hashes (face_producer.registration_identity)."},
+    "registration": {"$ref": "#/$defs/registration"}
+  },
+  "if": {"required": ["packet_format"]},
+  "then": {"required": ["product", "lineage", "control_set_hash", "source_sha256", "interface_sha256", "index_map_sha256", "index_map_file", "registration_id", "registration"]},
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "registration": {
+      "type": "object",
+      "required": ["registration_id", "role", "source_sha256", "target_sha256", "target_to_source_gltf"],
+      "properties": {
+        "schema": {"const": "af-registration/1"},
+        "registration_id": {"$ref": "#/$defs/sha256"},
+        "role": {"const": "budget_to_source_registration"},
+        "source_sha256": {"$ref": "#/$defs/sha256"},
+        "target_sha256": {"$ref": "#/$defs/sha256"},
+        "target_to_source_gltf": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}},
+        "target_to_source_scale": {"type": "number"},
+        "evidence": {"type": "object"}
+      }
+    }
+  }
+}

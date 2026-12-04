@@ -1,0 +1,322 @@
+// S8: build the Lord Z ship prefab from the imported FBX: materials with the baked textures, VRCAvatarDescriptor (viewpoint, 15 visemes), PhysBones (tail, ears), then the SDK's own performance stats.
+// Headless: Unity -batchmode -nographics -projectPath <this project> -executeMethod LordZShip.Build -logFile <log>
+// The albedo bound here is the PROVISIONAL swatch (SW2); the owner's pick is a texture swap.
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Dynamics.PhysBone;
+using VRC.SDK3.Dynamics.PhysBone.Components;
+using VRC.SDKBase;
+using VRC.SDKBase.Validation.Performance;
+using VRC.SDKBase.Validation.Performance.Stats;
+
+public static class LordZShip
+{
+    const string Dir = "Assets/LordZ";
+    static readonly string[] Visemes = { "sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR", "aa", "E", "ih", "oh", "ou" };
+
+    static void Log(string s) { Debug.Log("[LordZShip] " + s); }
+
+    static Material MakeMat(string name, Color c, float metallic, float smooth, Texture2D albedo = null, Texture2D normal = null)
+    {
+        var path = $"{Dir}/Materials/{name}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null) { m = new Material(Shader.Find("Standard")); AssetDatabase.CreateAsset(m, path); }
+        m.color = c; m.SetFloat("_Metallic", metallic); m.SetFloat("_Glossiness", smooth);
+        if (albedo != null) m.mainTexture = albedo;
+        if (normal != null) { m.SetTexture("_BumpMap", normal); m.EnableKeyword("_NORMALMAP"); }
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    public static void Build()
+    {
+        Directory.CreateDirectory(Dir + "/Materials");
+        AssetDatabase.Refresh();
+        // textures
+        foreach (var t in new[] { "body_albedo.png", "body_normal.png", "trousers_albedo.png", "trousers_normal.png", "panel_albedo.png" })
+        {
+            var ti = (TextureImporter)AssetImporter.GetAtPath($"{Dir}/Textures/{t}");
+            ti.maxTextureSize = 4096;
+            ti.textureType = t.Contains("normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            ti.sRGBTexture = !t.Contains("normal");
+            ti.textureCompression = TextureImporterCompression.Compressed;
+            ti.crunchedCompression = false;
+            ti.mipmapEnabled = true;
+            ti.SaveAndReimport();
+        }
+        var albedo = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Dir}/Textures/body_albedo.png");
+        var normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Dir}/Textures/body_normal.png");
+        var trAlb = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Dir}/Textures/trousers_albedo.png");
+        var trNrm = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Dir}/Textures/trousers_normal.png");
+        var panAlb = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Dir}/Textures/panel_albedo.png");
+        // model: humanoid
+        var mi = (ModelImporter)AssetImporter.GetAtPath($"{Dir}/Model/lord-z.fbx");
+        mi.animationType = ModelImporterAnimationType.Human;
+        mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+        mi.importBlendShapes = true;
+        mi.importNormals = ModelImporterNormals.Import;
+        mi.importBlendShapeNormals = ModelImporterNormals.None;      // z2f: neither the FBX nor the calculated blend-shape normals match the imported base normals (zero-delta keys rendered as facets once any weight was above 0); the base normals stay
+        mi.materialImportMode = ModelImporterMaterialImportMode.None;
+        mi.SaveAndReimport();
+        // HUMANOID MAPPING RULE (tools/phase/humanoid_map_check.py): an eye or jaw slot may hold only a bone that IS that organ.  Unity's automatic mapping of a skeleton with ear bones and no eye bones put LeftEar1/RightEar1 into the
+        // LeftEye/RightEye slots (z2e), so every eye control moved the ears.  Such a slot is left UNASSIGNED until the anatomy exists.
+        {
+            var hd = mi.humanDescription;
+            var kept = new List<HumanBone>();
+            var removed = new List<string>();
+            foreach (var hb in hd.human)
+            {
+                var bn = hb.boneName.ToLowerInvariant();
+                var bad = ((hb.humanName == "LeftEye" || hb.humanName == "RightEye") && (!bn.Contains("eye") || bn.Contains("ear"))) || (hb.humanName == "Jaw" && !bn.Contains("jaw"));
+                if (bad) removed.Add(hb.humanName + "=" + hb.boneName); else kept.Add(hb);
+            }
+            // EYE BONES THAT EXIST: Unity's automatic mapping left real LeftEye / RightEye bones UNASSIGNED on this skeleton, so a bone that IS that organ (named for it, not an ear) is mapped here explicitly
+            var slots = new HashSet<string>(kept.Select(h => h.humanName));
+            var imported = AssetDatabase.LoadAssetAtPath<GameObject>($"{Dir}/Model/lord-z.fbx");
+            var allT = imported.GetComponentsInChildren<Transform>(true);
+            Log("humanoid description: " + hd.human.Length + " human bones, " + hd.skeleton.Length + " skeleton entries (0 = generated from the model on use)");
+            foreach (var pair in new[] { ("LeftEye", "LeftEye"), ("RightEye", "RightEye") })
+                if (!slots.Contains(pair.Item1) && allT.Any(t => t.name == pair.Item2))
+                {
+                    kept.Add(new HumanBone { humanName = pair.Item1, boneName = pair.Item2, limit = new HumanLimit { useDefaultValues = true } });
+                    removed.Add("(mapped) " + pair.Item1 + "=" + pair.Item2);
+                }
+            {   // a mapped bone must also be in the description's skeleton (Unity: "Transform 'LeftEye' not found in HumanDescription"); entries are added only for the mapped bones that are missing
+                var sk = hd.skeleton.ToList();
+                foreach (var h in kept.Where(k => (k.humanName == "LeftEye" || k.humanName == "RightEye") && !sk.Any(b => b.name == k.boneName)))
+                {
+                    var t = allT.First(x => x.name == h.boneName);
+                    sk.Add(new SkeletonBone { name = t.name, position = t.localPosition, rotation = t.localRotation, scale = t.localScale });
+                    removed.Add("(skeleton entry added) " + t.name);
+                }
+                hd.skeleton = sk.ToArray();
+            }
+            if (removed.Count > 0)
+            {
+                hd.human = kept.ToArray();
+                mi.humanDescription = hd;
+                mi.SaveAndReimport();
+            }
+            Log("humanoid slots left unassigned (not that organ): " + (removed.Count == 0 ? "none" : string.Join(", ", removed)));
+        }
+        // the human[] mapping as this build leaves it, BEFORE any downstream arm-reference step touches hd.skeleton -- so that step can prove it left this
+        // untouched (preserved eye mapping etc.) by diffing against this file, instead of trusting that it only ever writes hd.skeleton.
+        {
+            var hd2 = mi.humanDescription;
+            var sb2 = new System.Text.StringBuilder();
+            foreach (var h in hd2.human) sb2.Append("{\"human\":\"" + h.humanName + "\",\"bone\":\"" + h.boneName + "\"},");
+            File.WriteAllText("human-mapping-post-build.json", "[" + sb2.ToString().TrimEnd(',') + "]");
+        }
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{Dir}/Model/lord-z.fbx");
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
+        go.name = "LordZ_Ship";
+        var mats = new Dictionary<string, Material>
+        {
+            { "Lord_Z_Body", MakeMat("LordZ_Body", Color.white, 0f, 0.35f, albedo, normal) },   // the DS assert below re-points this material every build
+            { "Lord_Z_cloth_green", MakeMat("LordZ_ClothGreen", Color.white, 0f, 0.15f, trAlb, trNrm) },
+            { "Lord_Z_cloth_black", MakeMat("LordZ_ClothBlack", new Color(0.03f, 0.03f, 0.035f), 0f, 0.1f) },
+            { "Lord_Z_cloth_panel", MakeMat("LordZ_ClothPanel", Color.white, 0f, 0.15f, panAlb, null) },
+            { "Lord_Z_gold", MakeMat("LordZ_Gold", new Color(0.85f, 0.62f, 0.18f), 1f, 0.42f) },   // 0.7 read as near-black mirror gloss in the dark capture rig (lz-collar-profile fidelity MISMATCH); the approved pack is MATTE antique gold - 0.42 keeps the metal, drops the mirror. Granular micro-texture is beyond a parameter and stays disclosed.
+            { "Lord_Z_gem", MakeMat("LordZ_Gem", new Color(0.06f, 0.55f, 0.3f), 0f, 0.85f) },
+        };
+        var report = new Dictionary<string, object>();
+        var smrs = go.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        var unbound = new List<string>();
+        foreach (var smr in smrs)
+        {
+            var arr = smr.sharedMaterials;
+            // materialImportMode None gives Default-Material slots; the FBX slot ORDER is the export order (body: [body]; garments: [cloth_green, gold, gem])
+            var order = smr.name == "Lord_Z_Base_Body" ? new[] { "Lord_Z_Body" } : new[] { "Lord_Z_cloth_green", "Lord_Z_cloth_black", "Lord_Z_cloth_panel", "Lord_Z_gold", "Lord_Z_gem" };
+            if (arr.Length != order.Length) unbound.Add(smr.name + ": slot count " + arr.Length + " != " + order.Length);
+            for (int i = 0; i < arr.Length && i < order.Length; i++) arr[i] = mats[order[i]];
+            smr.sharedMaterials = arr;
+            smr.updateWhenOffscreen = false;
+        }
+        report["unbound_material_slots"] = unbound;
+        report["skinned_meshes"] = smrs.Length;
+        report["shape_keys"] = smrs.Where(s => s.sharedMesh != null).Select(s => s.name + ":" + s.sharedMesh.blendShapeCount).ToArray();
+        // descriptor
+        var desc = go.AddComponent<VRCAvatarDescriptor>();
+        desc.ViewPosition = new Vector3(0f, 1.60f, 0.11f);
+        var body = smrs.First(s => s.name == "Lord_Z_Base_Body");
+        desc.lipSync = VRC_AvatarDescriptor.LipSyncStyle.VisemeBlendShape;
+        desc.VisemeSkinnedMesh = body;
+        desc.VisemeBlendShapes = Visemes.Select(v => "vrc.v_" + v).ToArray();
+        desc.enableEyeLook = false;          // Track B: the eyes are painted on the body texture; no eye bones, no blink
+        // physbones: tail (1 component), ears (2 components)
+        Transform Find(string n) { return go.GetComponentsInChildren<Transform>(true).First(t => t.name == n); }
+        int pbCount = 0;
+        void PB(string root, float pull, float spring, float immobile, float gravity)
+        {
+            var t = Find(root);
+            var pb = t.gameObject.AddComponent<VRCPhysBone>();
+            pb.rootTransform = t;
+            pb.pull = pull; pb.spring = spring; pb.immobile = immobile; pb.gravity = gravity;
+            pbCount++;
+        }
+        PB("Tail1", 0.2f, 0.6f, 0.1f, 0.15f);
+        PB("LeftEar1", 0.2f, 0.7f, 0.3f, 0.0f);
+        PB("RightEar1", 0.2f, 0.7f, 0.3f, 0.0f);
+        report["physbone_components"] = pbCount;
+        Directory.CreateDirectory(Dir + "/Prefabs");
+        var prefabPath = $"{Dir}/Prefabs/LordZ_Ship.prefab";
+        PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
+        // SDK performance stats (best effort: the SDK's rating call needs its level-set asset and throws in batchmode on this project; recorded, not hidden)
+        try
+        {
+            var stats = new AvatarPerformanceStats(false);
+            AvatarPerformance.CalculatePerformanceStats("LordZ_Ship", go, stats, false);
+            var cats = new Dictionary<string, string>();
+            foreach (AvatarPerformanceCategory c in System.Enum.GetValues(typeof(AvatarPerformanceCategory)))
+            { try { cats[c.ToString()] = stats.GetPerformanceRatingForCategory(c).ToString(); } catch { } }
+            report["sdk_performance_rating_pc"] = cats;
+        }
+        catch (System.Exception e) { report["sdk_performance_rating_error"] = e.GetType().Name + ": " + e.Message; }
+        // raw counts measured directly from the prefab (compared with the dated rank contract by tools/phase/rank_check.py)
+        long tris = 0; int mats2 = 0; var boneSet = new HashSet<Transform>(); long texBytes = 0; var texSeen = new HashSet<Texture>();
+        foreach (var smr in smrs)
+        {
+            if (smr.sharedMesh == null) continue;
+            for (int i = 0; i < smr.sharedMesh.subMeshCount; i++) tris += smr.sharedMesh.GetIndexCount(i) / 3;
+            mats2 += smr.sharedMaterials.Length;
+            foreach (var b in smr.bones) if (b != null) boneSet.Add(b);
+            foreach (var m in smr.sharedMaterials) if (m != null) foreach (var pn in m.GetTexturePropertyNames()) { var t = m.GetTexture(pn); if (t != null && texSeen.Add(t)) texBytes += UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(t); }
+        }
+        var pbs = go.GetComponentsInChildren<VRCPhysBone>(true);
+        int pbTransforms = 0;
+        foreach (var pb in pbs) { var root = pb.rootTransform != null ? pb.rootTransform : pb.transform; pbTransforms += root.GetComponentsInChildren<Transform>(true).Length; }
+        report["raw_triangles"] = tris; report["raw_skinned_meshes"] = smrs.Length; report["raw_mesh_renderers"] = go.GetComponentsInChildren<MeshRenderer>(true).Length;
+        // THE BODY IS DOUBLE-SIDED (lz-lip-edge-zigzag, z3p): the commissure see-through fix lives in AF/StandardDoubleSided.
+        // MakeMat only picks a shader on CREATE, and the 2026-10-31 readback proved the z3q..z3x clones lost the shader file
+        // (the clone whitelist lacked Assets/LordZ/Shaders), silently rebuilding a single-sided body for six candidates.
+        // Build therefore ASSERTS the shader every run and refuses the build when it is absent - never silently falls back.
+        var dsShader = Shader.Find("AF/StandardDoubleSided");
+        if (dsShader == null) { Debug.LogError("[LordZShip] AF/StandardDoubleSided is MISSING from the project: the body would build single-sided (the z3q..z3x regression). Seed Assets/LordZ/Shaders and rebuild."); EditorApplication.Exit(1); return; }
+        var bodyMat = AssetDatabase.LoadAssetAtPath<Material>($"{Dir}/Materials/LordZ_Body.mat");
+        if (bodyMat.shader != dsShader) { bodyMat.shader = dsShader; EditorUtility.SetDirty(bodyMat); AssetDatabase.SaveAssets(); Log("body material re-pointed to AF/StandardDoubleSided"); }
+        // CLOTH DRAWN FROM BOTH SIDES, ONLY WHEN THE CANDIDATE DECLARES IT (-afDoubleSided "LordZ_ClothGreen,..."; 2026-11-29): with the skin under the trousers pulled in, a
+        // view into an ankle hem or under a band edge reached only culled cloth and showed the world.  Only the three cloth materials may be named (never the body, gold or
+        // gem); every cloth material NOT named is set back to Standard, so the result depends on the declaration alone and never on what an earlier build left behind.
+        var dsArg = ""; { var cl = System.Environment.GetCommandLineArgs(); for (int ai = 0; ai < cl.Length - 1; ai++) if (cl[ai] == "-afDoubleSided") dsArg = cl[ai + 1]; }
+        var clothNames = new[] { "LordZ_ClothGreen", "LordZ_ClothBlack", "LordZ_ClothPanel" };
+        var dsWanted = new HashSet<string>();
+        foreach (var w in dsArg.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (System.Array.IndexOf(clothNames, w) < 0) { Debug.LogError("[LordZShip] -afDoubleSided names " + w + ": only the cloth materials may be drawn from both sides. Build refused."); EditorApplication.Exit(1); return; }
+            dsWanted.Add(w);
+        }
+        var stdShader = Shader.Find("Standard"); var dsNow = new List<string>();
+        foreach (var cn in clothNames)
+        {
+            var cm = AssetDatabase.LoadAssetAtPath<Material>($"{Dir}/Materials/{cn}.mat");
+            if (cm == null) { Debug.LogError("[LordZShip] cloth material missing: " + cn); EditorApplication.Exit(1); return; }
+            var wantShader = dsWanted.Contains(cn) ? dsShader : stdShader;
+            if (cm.shader != wantShader) { cm.shader = wantShader; EditorUtility.SetDirty(cm); Log(cn + " shader -> " + wantShader.name); }
+            if (wantShader == dsShader) dsNow.Add(cn);
+        }
+        AssetDatabase.SaveAssets();
+        report["double_sided_cloth_materials"] = string.Join(",", dsNow);
+        report["raw_material_slots"] = mats2; report["raw_bones"] = boneSet.Count; report["raw_physbone_components"] = pbs.Length; report["raw_physbone_affected_transforms"] = pbTransforms;
+        var pbList = new List<string>();
+        foreach (var pb in pbs)
+        {
+            var root = pb.rootTransform != null ? pb.rootTransform : pb.transform;
+            string path = root.name; var tt = root.parent; while (tt != null && tt != go.transform) { path = tt.name + "/" + path; tt = tt.parent; }
+            pbList.Add(path + "|" + root.GetComponentsInChildren<Transform>(true).Length);
+        }
+        report["physbone_roots"] = pbList;
+        report["raw_physbone_colliders"] = go.GetComponentsInChildren<VRCPhysBoneCollider>(true).Length; report["raw_texture_memory_mb"] = texBytes / (1024.0 * 1024.0); report["raw_animators"] = go.GetComponentsInChildren<Animator>(true).Length;
+        report["prefab"] = prefabPath;
+        var animator = go.GetComponent<Animator>();
+        report["humanoid_valid"] = animator != null && animator.avatar != null && animator.avatar.isValid && animator.avatar.isHuman;
+        File.WriteAllText("Assets/../ship-report.json", MiniJson(report));
+        // a scene holding the prefab instance: the SDK control panel needs the avatar in an open scene
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.DefaultGameObjects, UnityEditor.SceneManagement.NewSceneMode.Single);
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath));
+        inst.transform.position = Vector3.zero;
+        UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene, $"{Dir}/LordZ_Ship.unity");
+        AssetDatabase.SaveAssets();
+        Log("BUILD DONE " + MiniJson(report));
+    }
+
+    // READBACK of what Unity actually imported and will render (-afOut <file.json>, -afPrefab <prefab path>): per renderer and slot the material, shader, texture assets with their importer settings, scalar properties and cull mode,
+    // the mesh's per-submesh triangle counts and channels, and the model importer's policy (incl. the deliberate blend-shape-normal setting).  tools/phase/material_parity.py compares it with the Blender export report.
+    public static void Readback()
+    {
+        string Arg(string n, string d) { var a = System.Environment.GetCommandLineArgs(); for (int i = 0; i < a.Length - 1; i++) if (a[i] == n) return a[i + 1]; return d; }
+        var outPath = Arg("-afOut", "material-readback.json");
+        var prefabPath = Arg("-afPrefab", $"{Dir}/Prefabs/LordZ_Ship.prefab");
+        var go = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        var rep = new Dictionary<string, object>();
+        rep["prefab"] = prefabPath;
+        var mi = (ModelImporter)AssetImporter.GetAtPath($"{Dir}/Model/lord-z.fbx");
+        rep["model_importer"] = new Dictionary<string, object> { { "importNormals", mi.importNormals.ToString() }, { "importBlendShapeNormals", mi.importBlendShapeNormals.ToString() }, { "importBlendShapes", mi.importBlendShapes },
+            { "materialImportMode", mi.materialImportMode.ToString() }, { "animationType", mi.animationType.ToString() }, { "importTangents", mi.importTangents.ToString() }, { "meshCompression", mi.meshCompression.ToString() }, { "isReadable", mi.isReadable } };
+        var renderers = new List<object>();
+        foreach (var smr in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            var r = new Dictionary<string, object>();
+            r["name"] = smr.name;
+            var mesh = smr.sharedMesh;
+            if (mesh != null)
+            {
+                var sub = new List<object>();
+                for (int i = 0; i < mesh.subMeshCount; i++) sub.Add((long)(mesh.GetIndexCount(i) / 3));
+                r["mesh"] = new Dictionary<string, object> { { "vertices", (long)mesh.vertexCount }, { "triangles_per_submesh", sub }, { "blendshapes", (long)mesh.blendShapeCount }, { "has_uv0", mesh.uv != null && mesh.uv.Length == mesh.vertexCount },
+                    { "has_normals", mesh.normals != null && mesh.normals.Length == mesh.vertexCount }, { "has_tangents", mesh.tangents != null && mesh.tangents.Length == mesh.vertexCount } };
+            }
+            var slots = new List<object>();
+            var mats = smr.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                var sl = new Dictionary<string, object>();
+                sl["slot"] = (long)i;
+                if (m == null) { sl["material"] = "null"; slots.Add(sl); continue; }
+                sl["material"] = m.name; sl["material_path"] = AssetDatabase.GetAssetPath(m); sl["shader"] = m.shader != null ? m.shader.name : "null";
+                var tex = new Dictionary<string, object>();
+                foreach (var pn in m.GetTexturePropertyNames())
+                {
+                    var t = m.GetTexture(pn);
+                    if (t == null) continue;
+                    var tp = AssetDatabase.GetAssetPath(t);
+                    var d = new Dictionary<string, object> { { "asset", tp } };
+                    var ti = AssetImporter.GetAtPath(tp) as TextureImporter;
+                    if (ti != null) { d["type"] = ti.textureType.ToString(); d["sRGB"] = ti.sRGBTexture; d["compression"] = ti.textureCompression.ToString(); d["crunch"] = ti.crunchedCompression; d["maxSize"] = (long)ti.maxTextureSize; d["mipmaps"] = ti.mipmapEnabled; }
+                    d["width"] = (long)t.width; d["height"] = (long)t.height; d["wrapMode"] = t.wrapMode.ToString();
+                    tex[pn] = d;
+                }
+                sl["textures"] = tex;
+                var fl = new Dictionary<string, object>();
+                foreach (var fn in new[] { "_Metallic", "_Glossiness", "_Cutoff", "_Cull", "_Mode", "_BumpScale" }) if (m.HasProperty(fn)) fl[fn] = (double)m.GetFloat(fn);
+                sl["floats"] = fl;
+                sl["color"] = m.HasProperty("_Color") ? new List<object> { (double)m.color.r, (double)m.color.g, (double)m.color.b, (double)m.color.a } : null;
+                sl["normalmap_keyword"] = m.IsKeywordEnabled("_NORMALMAP");
+                sl["render_queue"] = (long)m.renderQueue;
+                slots.Add(sl);
+            }
+            r["slots"] = slots;
+            renderers.Add(r);
+        }
+        rep["renderers"] = renderers;
+        File.WriteAllText(outPath, MiniJson(rep));
+        Log("READBACK " + outPath);
+    }
+
+    static string MiniJson(object o)
+    {
+        if (o == null) return "null";
+        if (o is string s) return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        if (o is bool b) return b ? "true" : "false";
+        if (o is int || o is long || o is float || o is double) return System.Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture);
+        if (o is Dictionary<string, object> d) return "{" + string.Join(",", d.Select(kv => "\"" + kv.Key + "\":" + MiniJson(kv.Value))) + "}";
+        if (o is Dictionary<string, string> d2) return "{" + string.Join(",", d2.Select(kv => "\"" + kv.Key + "\":" + MiniJson(kv.Value))) + "}";
+        if (o is IEnumerable<string> e) return "[" + string.Join(",", e.Select(x => MiniJson(x))) + "]";
+        if (o is System.Collections.IEnumerable en) { var parts = new List<string>(); foreach (var x in en) parts.Add(MiniJson(x)); return "[" + string.Join(",", parts) + "]"; }
+        return "\"" + o + "\"";
+    }
+}

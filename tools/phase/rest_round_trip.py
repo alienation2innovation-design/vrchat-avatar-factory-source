@@ -1,0 +1,60 @@
+"""Run AFRestTrip (the Humanoid rest round-trip diagnostic) on a candidate's own Unity project, with the capture tools bound to the exact bytes installed.
+
+    python -m tools.phase.rest_round_trip --project lord-z-ship-z4m --prefab Assets/LordZ/Prefabs/LordZ_Ship_z4m_rt.prefab [--out rest-round-trip-v1]
+
+Read-only for the avatar: the job loads the prefab into a new scene, saves nothing, and the run fails if the assembly identity changes.  Diagnostic evidence about Editor poses, never VRChat behaviour."""
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+from tools.phase.motion_suite import TOOLS as SUITE_TOOLS  # noqa: E402
+
+TOOLS = SUITE_TOOLS + ("AFRestTrip.cs",)
+
+
+def run(project, prefab, *, out="rest-round-trip-v1", builds=None, runner=None, repo=None, images=True, log=print):
+    from factory.avatar import capture_chain as CC
+    from tools.phase import capture_tools as CT
+    from tools.phase import ship_finish_chain as SC
+    runner = runner or SC.default_unity_runner
+    B = Path(builds) if builds else Path(SC.CANONICAL) / "builds"
+    proj, work = B / "_unity" / project, B / "_avatar" / project
+    fbx = proj / "Assets/LordZ/Model/lord-z.fbx"
+    before = CC.assembly_identity(proj)
+    tools = CT.install(repo or REPO, proj, TOOLS)
+    d = work / out; d.mkdir(parents=True, exist_ok=True)
+    res = runner(proj, "AFRestTrip.Run", work / "chain-logs" / (out + ".log"), ["-afCaptureOut", d, "-afPrefab", prefab, "-afNoImages", "0" if images else "1"],
+                 {"UNITY_BATCH": "0", "AF_AVATAR_ID": project, "AF_OPERATION": out}, candidate=fbx, outputs=[str(d / "resttrip.json")])
+    log("AFRestTrip", res.get("ok"), json.dumps(res.get("status"))[:300], "" if res.get("ok") else str(res.get("tail") or "")[-600:])
+    if not res.get("ok"):
+        raise SystemExit(1)
+    done = json.loads((d / "DONE.json").read_text(encoding="utf-8"))
+    bad = CT.verify(proj, tools) + CT.loaded_problems(done.get("capture_tools_loaded"), tools) + CT.compiled_problems(done.get("compiled_tools"), tools)
+    doc = json.loads((d / "resttrip.json").read_text(encoding="utf-8"))
+    bad += CT.loaded_problems(doc.get("capture_tools_loaded"), tools)
+    if bad:
+        raise SystemExit("capture tool binding: %s" % bad)
+    after = CC.assembly_identity(proj)
+    if before["classes"] != after["classes"] or before["assembly_sha256"] != after["assembly_sha256"]:
+        raise SystemExit("the diagnostic changed the avatar's assembly: %s" % CC.assembly_diff(before, after)[:8])
+    run_doc = {"project": project, "prefab": prefab, "fbx_sha256": hashlib.sha256(fbx.read_bytes()).hexdigest(), "assembly_sha256": after["assembly_sha256"],
+               "output_sha256": hashlib.sha256((d / "resttrip.json").read_bytes()).hexdigest(), "capture_tools": tools, "compiled_tools": done["compiled_tools"], "scope": "DIAGNOSTIC: in-memory Editor evaluation; nothing saved; not VRChat"}
+    (d / "run.json").write_text(json.dumps(run_doc, indent=1) + "\n", encoding="utf-8", newline="\n")
+    log("outputs in", d)
+    return run_doc
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--project", required=True); ap.add_argument("--prefab", required=True); ap.add_argument("--out", default="rest-round-trip-v1"); ap.add_argument("--no-images", action="store_true")
+    a = ap.parse_args(argv)
+    run(a.project, a.prefab, out=a.out, images=not a.no_images, log=lambda *x: print(*x, flush=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

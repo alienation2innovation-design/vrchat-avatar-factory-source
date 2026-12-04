@@ -1,0 +1,972 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://vrchat-avatar-factory/schema/avatar-build-manifest-0.1.0.schema.json",
+  "title": "Avatar build manifest 0.1.0",
+  "description": "Everything avatar-specific about one Unity/VRChat build. Lord Zyvrax is the first production implementation, not a special case: nothing named 'beeruz' may appear in an Editor script. Fields marked implemented=false in docs/LB-UNITY-AUTO1-SDK-API.md are declared here and NOT yet consumed by the bridge -- the schema is the contract the vertical slice grows into, and the factory refuses a manifest whose keys it does not understand rather than silently ignoring them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "avatar",
+    "unity"
+  ],
+  "properties": {
+    "manifest_version": {
+      "const": "0.1.0"
+    },
+    "arm_mechanics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "description": "Candidate-bound arm authoring and visual approval evidence. Mandatory at humanoid assemble/build/test/publish gates; diagnostic inspection remains available. See docs/ARM-MECHANICS-PROCESS.md.",
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "avatar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Matches the manifest filename."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The VRChat-visible avatar name."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Lore title. SDK 3.10.4 has NO title field, so this is recorded as provenance and never transmitted; it appears in the publish summary so the operator can see the whole identity in one place."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "source_spec": {
+          "type": "string",
+          "description": "Repo-relative avatar-spec JSON this came from, when there is one."
+        },
+        "blend_source": {
+          "type": "string",
+          "description": "Repo-relative frozen .blend this avatar is built from. Read-only to this pipeline."
+        }
+      }
+    },
+    "unity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project"
+      ],
+      "properties": {
+        "project": {
+          "type": "string",
+          "description": "Repo-relative path of the Unity project."
+        },
+        "scene": {
+          "type": "string",
+          "description": "Assets-relative scene the avatar is assembled into."
+        },
+        "prefab": {
+          "type": "string",
+          "description": "Assets-relative prefab for the avatar root."
+        },
+        "import_root": {
+          "type": "string",
+          "description": "Assets-relative folder the generated FBX and textures are imported into."
+        },
+        "source_placement": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["measurement", "translation"],
+          "description": "Opt-in rigid floor-root placement. The hash-bound af-source-sole-plane/1 record identifies this exact FBX and measured neutral sole vertices in Unity imported-model local metres. Translation must be [0,-sole_y,0]. Assembly checks the actual vertices, then retains the imported hierarchy intact under a new origin root. Omitted preserves legacy behavior.",
+          "properties": {
+            "measurement": {
+              "type": "object", "additionalProperties": false, "required": ["path", "sha256"],
+              "properties": {
+                "path": {"type": "string", "minLength": 1},
+                "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+              }
+            },
+            "translation": {
+              "type": "array", "minItems": 3, "maxItems": 3,
+              "items": {"type": "number"}
+            }
+          }
+        },
+        "relay_blink_frames": {
+          "type": "object", "additionalProperties": false,
+          "required": ["export_receipt", "renderer", "output_mesh_asset"],
+          "description": "Opt-in Relay four-pose Blink merge. Host verifies the exact export/rig evidence chain; Unity preserves the imported renderer and persists a fresh derived mesh. No runtime acceptance is implied.",
+          "properties": {
+            "export_receipt": {
+              "type": "object", "additionalProperties": false, "required": ["path", "sha256"],
+              "properties": {
+                "path": {"type": "string", "minLength": 1},
+                "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+              }
+            },
+            "renderer": {"const": "Relay_Body"},
+            "output_mesh_asset": {"type": "string", "pattern": "^Assets/AvatarFactory/Derived/RelayBlink/relay/[A-Za-z0-9_-]+\\.asset$"}
+          }
+        },
+        "model_import": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "ModelImporter settings the VRChat SDK checks before it will build. Measured from the SDK's own validators: it refuses a mesh imported with Read/Write disabled, and it refuses blendshape normals set to 'Calculate' without Unity's legacy flag -- a flag reachable only through a Unity-internal property, which the SDK itself gets at by reflection and this factory will not. Choosing 'Import' avoids the condition entirely through public API.",
+          "properties": {
+            "readable": {
+              "type": "boolean",
+              "description": "ModelImporter.isReadable. The SDK requires true."
+            },
+            "blend_shape_normals": {
+              "enum": [
+                "None",
+                "Import",
+                "Calculate"
+              ],
+              "description": "ModelImporter.importBlendShapeNormals. 'Calculate' is what the SDK rejects."
+            }
+          }
+        },
+        "texture_import": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "TextureImporter settings the VRChat SDK checks. Measured from its validator: a texture with `mipmapEnabled && !streamingMipmaps` blocks the build. Applied to every texture referenced by the avatar's materials, which is the same set the SDK inspects. `mipmap_filter` addresses a separate, information-level notice about Box filtering.",
+          "properties": {
+            "streaming_mipmaps": {
+              "type": "boolean"
+            },
+            "streaming_mipmaps_priority": {
+              "type": "integer",
+              "minimum": -128,
+              "maximum": 127
+            },
+            "normal_maps": {
+              "type": "boolean",
+              "description": "true = every texture a material binds to `_BumpMap` (and to no other slot) is imported as a Normal map (TextureImporterType.NormalMap: sRGB off, normal-map decode) and each change is reported in texture_import.normal_map_changes. Default/omitted = importers untouched. Measured need: a Default/sRGB-imported normal map in a linear-colour project decodes flat 0.5 as 0.21, so Standard-shader normals are wrong and the DXT1 result shatters into rectangular patches. No Y flip is offered: the Blender-baked map is OpenGL (Y+), which is what Unity expects."
+            },
+            "max_texture_size": {
+              "enum": [32, 64, 128, 256, 512, 1024, 2048, 4096, 8192],
+              "description": "TextureImporter.maxTextureSize applied to every texture a material binds. A CAP, never an upscale: a 2048 map stays 2048 under 4096. Omit to leave the importer's cap alone (Unity's default of 2048 halves a 4096 source). PC only: this does not make a texture set Quest-legal, and the Android budget is decided by `mobile.max_texture_size` instead."
+            },
+            "mipmap_filter": {
+              "enum": [
+                "Kaiser",
+                "Box"
+              ],
+              "description": "Mipmap generation filter. VRChat's avatar builder raises an information notice for textures using `Box` -- `GetBoxFilteredTextureImporters` collects importers where `mipmapFilter == BoxFilter && mipmapEnabled`, and its own fix sets `KaiserFilter`: \"Box mipmap filtering ... blurs distant textures. Switch to 'Kaiser' for improved sharpness\". It is a quality notice, not a performance one, and costs nothing at runtime. Omit to leave whatever the importer already has."
+            }
+          }
+        },
+        "material_overrides": {
+          "type": "array",
+          "description": "Opt-in. Each entry clones a named FBX material into a new material asset (`<prefab folder>/Materials/<name>.mat`, same shader, colour, normal map and keywords), assigns the declared textures, and applies it to every renderer slot carrying the source material except `exclude_renderers`. Textures must be listed in `source_assets.textures` (they are imported by file name). `metallic_smoothness_map` is imported with sRGB off and read as Standard metallic (R) / smoothness (A). Nothing here changes a mesh, bone or blendshape. Absent = materials stay exactly as the FBX importer made them.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "source_material"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$",
+                "description": "Asset name of the new material; unique within the list."
+              },
+              "source_material": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Name of the FBX material to clone and replace."
+              },
+              "exclude_renderers": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Renderer names that keep the ORIGINAL material (e.g. eye meshes that share the skin material but must not receive its bake)."
+              },
+              "main_texture": {
+                "type": "string",
+                "description": "File name (in source_assets.textures) bound as _MainTex."
+              },
+              "metallic_smoothness_map": {
+                "type": "string",
+                "description": "File name (in source_assets.textures) bound as _MetallicGlossMap; enables _METALLICGLOSSMAP, _GlossMapScale 1."
+              }
+            }
+          }
+        }
+      }
+    },
+    "source_assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What gets imported. Paths are repo-relative and are never written to by this pipeline.",
+      "properties": {
+        "fbx": {
+          "type": "string"
+        },
+        "textures": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64
+        },
+        "fbx_as": {
+          "type": "string",
+          "description": "Filename the FBX is given inside the Unity project. The source keeps its frozen name for provenance; the imported copy is named for the avatar so nothing an operator opens carries an old identity."
+        }
+      }
+    },
+    "rig": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The humanoid mapping is declared here bone by bone, and the bridge ENFORCES it over Unity's automapper. An automapper is a heuristic; on a four-digit hand it is free to decide the little finger is a ring finger, and the result would be a silently wrong avatar. Declared mappings are also reviewable in a diff.",
+      "required": [
+        "animation_type",
+        "human_bones"
+      ],
+      "properties": {
+        "animation_type": {
+          "enum": [
+            "Humanoid",
+            "Generic"
+          ]
+        },
+        "avatar_definition": {
+          "enum": [
+            "CreateFromThisModel",
+            "CopyFromOtherAvatar"
+          ]
+        },
+        "source_avatar": {
+          "type": "string"
+        },
+        "human_bones": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 55,
+          "description": "human is a UnityEngine.HumanBodyBones name; bone is the transform name in the FBX.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "human",
+              "bone"
+            ],
+            "properties": {
+              "human": {
+                "type": "string"
+              },
+              "bone": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "humanoid_reference": {
+          "enum": [
+            "modelled",
+            "computed_tpose",
+            "computed_tpose_swing",
+            "computed_tpose_swing_bent",
+            "computed_tpose_swing_handcarried",
+            "computed_tpose_swing_planar"
+          ],
+          "description": "Which pose the HumanDescription.skeleton handed to AvatarBuilder.BuildHumanAvatar describes -- Unity documents every SkeletonBone as the bone's T-pose local pose, and takes it as the muscle reference. `modelled` (the default when absent) is today's behaviour: every transform's LIVE local pose, so an A-posed rig makes the A-pose the reference (e98e90a6: rest_is_t_pose false, 136 % of the forearm twist range spent at rest). `computed_tpose` replaces the arm and leg chains' rotations in the DESCRIPTION ONLY with a T-pose computed from the modelled bone directions (arms on the lateral axis, elbows straight, palms down from the digit MCP row, legs straight down; unity/bridge/TPoseSolver.cs): the scene transforms and the skinned bind are not touched. Needs both arm chains, both leg chains and at least two non-thumb digit proximals per hand mapped; the bridge refuses -- never falls back -- when it cannot compute the pose. The assemble report records what was supplied under `humanoid_reference`; `rig_pose.*` stays a measurement of the LIVE transforms. `computed_tpose_swing` is the same T-pose with the elbow hinge carried by the humerus's minimal swing (the bind keeps its humerus roll; palm-down from forearm and hand). `computed_tpose_swing_bent` is an EXPERIMENT: `computed_tpose_swing` with the modelled elbow bend kept (the forearm rides the humerus swing), to test whether the reference elbow geometry sets the humanoid arm-twist zero. `computed_tpose_swing_handcarried` is an EXPERIMENT: `computed_tpose_swing` with the hand carried rigidly by the forearm (bind roll kept, not palm-down), to test whether Unity reconstructs arm twist from the hand."
+        },
+        "unmapped_bones": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "description": "Humanoid slots this avatar deliberately does NOT fill. Declaring the gap is what separates an intentional four-digit hand from a mapping someone forgot; the bridge fails closed if any of these turn up mapped."
+        },
+        "helper_constraints": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "Non-humanoid deform bones driven by VRC Constraints, declared so the wiring is reviewable. kind 'rotation': an elbow support that follows half the LowerArm, a forearm twist that follows the Hand's twist -- names the bone, its source bone, the source weight, optionally the GLOBAL weight (the only weight that fractions a single-source rotation; see global_weight), the affected local axes and whether the constraint solves in local space; the bridge adds a VRCRotationConstraint. kind 'aim': a twist helper (Z<Bone>Twist) that aims at `source` with its up vector toward `up_object` (Z<Bone>TwistUp), so it rolls when the up object rolls -- NO axis vectors are declared: the bridge computes AimAxis and UpAxis from the IMPORTED REST POSE and refuses a degenerate one; it adds a VRCAimConstraint. Either kind refuses if a named transform is missing.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "bone",
+              "kind",
+              "source",
+              "weight"
+            ],
+            "properties": {
+              "bone": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "rotation",
+                  "aim"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "description": "the SOURCE weight. With one source it does NOT fraction the rotation: VRC constraints normalise source weights (measured in Unity Play Mode, builds/_work/lord-z-replay-r1/verify-c493fe6c: ZLeftLowerArmTwist1 at Weight 0.5 / GlobalWeight 1 followed LeftLowerArm completely, node-vs-LowerArm twist 0.00 deg in every pose). A fraction belongs on global_weight."
+              },
+              "global_weight": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "description": "rotation only: VRCRotationConstraint.GlobalWeight, which blends between the bone's UNCONSTRAINED rotation (riding its parent) and the fully constrained one; absent = 1.0. The forearm twist chain's fraction i/k lives here (factory/limbs/twist.py), because a single source's weight cannot fraction the rotation: measured at builds/_work/lord-z-replay-r1/verify-c493fe6c, a node at Weight 0.5 / GlobalWeight 1 followed its LowerArm completely (node-vs-LowerArm 0.00 deg; node-vs-helper -90.09 deg at angle.pronate_90). The bridge refuses a value outside (0, 1], never clamps, and reports it as `global_weight`."
+              },
+              "axes": {
+                "type": "string",
+                "pattern": "^[xyz]{1,3}$"
+              },
+              "local": {
+                "type": "boolean"
+              },
+              "up_object": {
+                "type": "string",
+                "minLength": 1,
+                "description": "aim only: the transform the helper's up axis points toward (VRCAimConstraint.WorldUpTransform)."
+              },
+              "world_up": {
+                "enum": [
+                  "object_up",
+                  "object_rotation_up",
+                  "none"
+                ],
+                "description": "aim only: VRCConstraintBase.WorldUpType ObjectUp (default), ObjectRotationUp, or None -- a swing-only helper on a ball joint (no up object; the minimal rotation from rest, solved in the helper's parent space; factory/limbs/twist.py)."
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "aim"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "axes"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "local"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "global_weight"
+                    ]
+                  }
+                ]
+              },
+              "if": {
+                "properties": {
+                  "world_up": {
+                    "const": "none"
+                  }
+                },
+                "required": [
+                  "world_up"
+                ]
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "up_object"
+                  ]
+                }
+              },
+              "else": {
+                "required": [
+                  "up_object"
+                ]
+              }
+            },
+            "else": {
+              "required": [
+                "axes"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "up_object"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "world_up"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "correctives": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "driver",
+            "controller"
+          ],
+          "description": "Corrective blend shapes driven at runtime through VRChat Contacts and an FX blend tree, declared so the wiring is reviewable. `driver` is the repo-relative document the Blender corrective stage wrote (marker bones, receiver radius, per-side parameter and thresholds, key and renderer names); `controller` is the asset path of the FX AnimatorController the bridge creates. The bridge builds exactly what the driver says, sets the descriptor's FX layer, and probes the assembled avatar at each declared flexion.",
+          "properties": {
+            "driver": {
+              "type": "string"
+            },
+            "controller": {
+              "type": "string",
+              "pattern": "^Assets/.+[.]controller$"
+            },
+            "why": {
+              "type": "string"
+            }
+          }
+        },
+        "gesture_layer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["base_controller", "output_folder", "overrides"],
+          "description": "A custom Gesture playable layer declared on the VRC descriptor (customizeAnimationLayers). The bridge COPIES `base_controller` (the SDK hands-layer controller) into `output_folder`, replaces the clip each named state plays with a copy whose listed Humanoid hand-finger muscle curves are rewritten (only curves the SDK clip already has), and points the descriptor's Gesture slot at the copy. Every other state keeps the SDK clip. The FX slot is never touched.",
+          "properties": {
+            "base_controller": {"type": "string", "pattern": "^(Assets|Packages)/.+[.]controller$"},
+            "output_folder": {"type": "string", "pattern": "^Assets/.+"},
+            "overrides": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["state", "clip_name", "muscles"],
+                "properties": {
+                  "state": {"type": "string", "minLength": 1, "description": "Animator state name to replace the clip of, e.g. Fist."},
+                  "clip_name": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{1,62}$", "description": "Name of the authored clip. Never a proxy_* name."},
+                  "muscles": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 40,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["name", "value"],
+                      "properties": {
+                        "name": {"type": "string", "pattern": "^(Left|Right) (Thumb|Index|Middle|Ring|Little) (([123] Stretched)|Spread)$"},
+                        "value": {"type": "number", "minimum": -3, "maximum": 3}
+                      }
+                    }
+                  },
+                  "why": {"type": "string"}
+                }
+              }
+            },
+            "why": {"type": "string"}
+          }
+        },
+        "disambiguate": {
+          "type": "array",
+          "maxItems": 32,
+          "description": "Transforms renamed in the instantiated hierarchy before the Humanoid Avatar is built. Unity requires that a transform name mapped to a human bone be UNIQUE in the hierarchy, and this FBX ships an eye MESH and an eye BONE sharing one name. Renames are declared here, by path, so the change is reviewable and never guessed by Editor code.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "to"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Transform path relative to the avatar root."
+              },
+              "to": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "anatomy_contract": {
+          "type": "string",
+          "pattern": "^contracts/anatomy/[a-z0-9][a-z0-9-]*\\.json$",
+          "description": "The anatomy contract that declares this avatar's digits. Used by the Unity hand probe instead of any built-in hand; defaults to contracts/anatomy/<avatar.id>.json. A lineage that is not its own product (a replay candidate) names its product's contract here."
+        },
+        "human_limits": {
+          "type": "array",
+          "description": "Authored Humanoid muscle ranges. Each names a HumanBodyBones slot, the DOF INDEX of the muscle on that bone (not the muscle order: a thumb metacarpal's Spread is dof 1, 1 Stretched is dof 2) and the new range in degrees. Every other dof keeps Unity's default; Assemble reports what it authored and the motion probe proves the rest pose unchanged.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "human",
+              "dof",
+              "why"
+            ],
+            "oneOf": [
+              {"required": ["min"], "not": {"required": ["shift"]}},
+              {"required": ["shift"], "not": {"anyOf": [{"required": ["min"]}, {"required": ["max"]}]}}
+            ],
+            "properties": {
+              "human": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Za-z]+$"
+              },
+              "dof": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "min": {
+                "type": "number",
+                "exclusiveMaximum": 0,
+                "minimum": -180
+              },
+              "max": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 180,
+                "description": "omit to keep Unity's default extension for this dof"
+              },
+              "shift": {
+                "type": "number",
+                "minimum": -179,
+                "maximum": 179,
+                "description": "B8: move this dof's whole Unity-default window by this many degrees (min = default min + shift, max = default max + shift), so a bind that sits off Unity's zero sits mid-window. MEASURED per avatar (its bind twist muscle at its own reference), never copied. Exclusive with min/max."
+              },
+              "center": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180,
+                "description": "B7: this dof's HumanLimit center in degrees -- a rotational offset from the skeleton's initial orientation that min/max are excursions from; it CAN move evaluated neutral, so a centre is authored only with its round-trip proof. Omit for zero (the previous behaviour); an explicit 0 is reported as authored. Derived per avatar from its own measurement, never copied."
+              },
+              "why": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "humanoid_reference_hinge": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Left", "Right"],
+          "properties": {
+            "Left": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "Right": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+          },
+          "description": "EXPERIMENT (hinge lane, 2026-09-29), only with humanoid_reference computed_tpose_swing_planar: the AUTHORED elbow hinge of each arm in the avatar-root frame, Unity axes (+Y up, +Z forward), converted from the process record's declared frame by factory.avatar.humanoid_reference.reference_hinge_block. The solver uses it instead of the rest triangle's normal and puts the REFERENCE forearm in the plane perpendicular to it at the modelled flexion; the live bind and the meshes are untouched. A missing or degenerate hinge refuses the assembly."
+        },
+        "humanoid_roundtrip": {
+          "type": "object",
+          "description": "R-D2 (2026-10-21): the Unity humanoid round-trip table of the exact candidate (tools/phase/roundtrip_gate.py output: SetHumanPose(GetHumanPose) per arm joint, thresholds 5 mm / 5 degrees) and the 2 mm stored-skeleton check (tools/phase/avatar_skeleton_check.py). Re-run on every export; a block whose result is not PASS is a divergence, not a measurement."
+        },
+        "humanoid_reference_roll_deg": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Left", "Right"],
+          "properties": {
+            "Left": {"type": "number", "minimum": -180, "maximum": 180},
+            "Right": {"type": "number", "minimum": -180, "maximum": 180},
+            "LeftForearm": {"type": "number", "minimum": -180, "maximum": 180},
+            "RightForearm": {"type": "number", "minimum": -180, "maximum": 180}
+          },
+          "description": "Package B6 calibration: an extra roll, per side, of the computed reference's UPPER ARM about that side's lateral axis (degrees; LowerArm and hand untouched -- rolling the shared hinge raised the forearm's round trip 17.7 -> 47.7 deg). Unity writes the round-trip UpperArm roll as the reference roll + upperArmTwist x the bind elbow bend-plane twist (unity/tests/HumanoidRoundTrip), so this is the term a rig can set. The value is CALIBRATED from the rig's own round trip, never copied from another avatar. Only meaningful with a computed humanoid_reference. `LeftForearm`/`RightForearm` (B11, optional, 0 when absent): the same roll applied to the LowerArm reference only, the hand kept palm-down (a hand-carried reference tilts Unity's digit hinges)."
+        },
+        "humanoid_twist": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "upper_arm": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "lower_arm": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "upper_leg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "lower_leg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "description": "HumanDescription twist distribution (upperArmTwist, lowerArmTwist, upperLegTwist, lowerLegTwist): how Unity spreads a limb segment's roll between the joints at its two ends. Each absent value is Unity's 0.5, reported as the default. Declared so the calibration matrix can vary it one run at a time (M4a) and no build carries a hidden value; the assemble report records every applied value under humanoid.humanoid_twist."
+        }
+      }
+    },
+    "descriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "view_position": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Viewpoint in metres, local to the avatar root."
+        },
+        "lip_sync": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "Default",
+                "JawFlapBone",
+                "JawFlapBlendShape",
+                "VisemeBlendShape",
+                "VisemeParameterOnly"
+              ]
+            },
+            "mesh": {
+              "type": "string",
+              "description": "SkinnedMeshRenderer path relative to the avatar root."
+            },
+            "jaw_bone": {
+              "type": "string"
+            },
+            "viseme_blend_shapes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 15,
+              "maxItems": 15,
+              "description": "The 15 visemes in the SDK's own order: sil, PP, FF, TH, DD, kk, CH, SS, nn, RR, aa, E, ih, oh, ou."
+            },
+            "companion_meshes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "description": "SkinnedMeshRenderers (for example lower teeth, tongue) whose identically-named viseme shapes are driven by an FX layer on the SDK's Viseme/Voice parameters, because the descriptor drives only `mesh`."
+            },
+            "companion_controller": {
+              "type": "string",
+              "description": "Unity asset path of the FX AnimatorController the bridge generates for companion_meshes."
+            }
+          }
+        },
+        "eye_look": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "left_eye_bone": {
+              "type": "string"
+            },
+            "right_eye_bone": {
+              "type": "string"
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "up",
+                "down",
+                "inner",
+                "outer"
+              ],
+              "description": "Degrees. inner/outer are per eye: looking left, the left eye travels OUTER and the right eye INNER.",
+              "properties": {
+                "up": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 90
+                },
+                "down": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 90
+                },
+                "inner": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 90
+                },
+                "outer": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 90
+                }
+              }
+            },
+            "eyelid_type": {
+              "enum": [
+                "None",
+                "Bones",
+                "Blendshapes"
+              ]
+            },
+            "eyelids_mesh": {
+              "type": "string"
+            },
+            "blink_blend_shape": {
+              "type": "string"
+            },
+            "looking_up_blend_shape": {
+              "type": "string"
+            },
+            "looking_down_blend_shape": {
+              "type": "string"
+            },
+            "adopt_may_enable": {
+              "type": "boolean",
+              "description": "an explicit, recorded exception to the adoption refusal of a descriptor change: the manifest may ENABLE eye look on an adopted prefab whose eye look is off (reported as eye_look_enabled_by_manifest)"
+            }
+          }
+        },
+        "view_position_space": {
+          "enum": [
+            "unity",
+            "blender"
+          ],
+          "description": "Which coordinate frame `view_position` is measured in. Blender is Z-up with -Y forward; Unity is Y-up with +Z forward, and `unity(x, y, z) = blender(x, z, -y)`. Omitted means `unity`. This exists because the original triple was measured in Blender and read as Unity, declaring an eye 10.6cm BELOW the avatar root -- which VRChat rendered below the floor on a standalone Quest."
+        }
+      }
+    },
+    "platforms": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "Windows",
+          "Android",
+          "iOS"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 3,
+      "default": [
+        "Windows"
+      ]
+    },
+    "publish": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Publication intent. NOTHING here is acted on without an explicit human gate at run time -- see docs/LB-UNITY-AUTO1-SDK-API.md.",
+      "properties": {
+        "release_status": {
+          "enum": [
+            "private",
+            "public"
+          ],
+          "default": "private"
+        },
+        "thumbnail": {
+          "type": "string",
+          "description": "Repo-relative image. Required by the SDK for first creation."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 16
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "content_warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 16,
+          "description": "Measured from the SDK: content warnings are TAGS -- content_sex, content_adult, content_violence, content_gore, content_horror (ContentWarningsField.cs). An empty list means none apply, and the bridge refuses any content_* tag that is not declared here."
+        },
+        "styles": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "VRChat avatar styles, by DISPLAY NAME. Measured from the SDK: `CreateNewAvatar` sends `primaryStyle`/`secondaryStyle` only when non-null, and its own comment says the API 'expects either a style ID or no style keys'. Display names are resolved to IDs at preflight through `VRCApi.GetAvatarStyles()`; an unresolvable name fails closed rather than being sent as a guess.",
+          "properties": {
+            "primary": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "secondary": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        },
+        "acknowledgement": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Credit line recorded in the publish evidence. The SDK has no acknowledgement field, so this is factory provenance and is NOT transmitted as a separate value."
+        },
+        "blueprint_id": {
+          "type": "string",
+          "pattern": "^avtr_[0-9a-f-]{36}$",
+          "description": "The avatar id VRChat assigned, recorded so re-assembly cannot orphan it. `assemble` instantiates the imported MODEL rather than the existing prefab, so without this the PipelineManager would come back empty and the next publish would create a SECOND avatar. Never invented: it is only ever written back from what VRChat returned."
+        }
+      }
+    },
+    "platform_builds": {
+      "type": "object",
+      "description": "Per-platform overrides, deep-merged onto the manifest for a build of that platform. Only the keys that actually differ belong here: a platform build that restates the whole manifest is a second manifest that will drift.",
+      "additionalProperties": false,
+      "properties": {
+        "android": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "unity": {
+              "type": "object"
+            },
+            "source_assets": {
+              "type": "object"
+            },
+            "descriptor": {
+              "type": "object"
+            },
+            "rig": {
+              "type": "object"
+            },
+            "mobile": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "shader": {
+                  "type": "string"
+                },
+                "performance_target": {
+                  "enum": [
+                    "excellent",
+                    "good",
+                    "medium",
+                    "poor"
+                  ]
+                },
+                "max_texture_size": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "shader",
+                "performance_target"
+              ]
+            },
+            "provenance": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the evidence for provenance links 1 and 2 lives, for THIS platform. Declared rather than inferred: the PC export record and the Quest export record are different shapes, and a checker that hardcoded either would work for one avatar. A pointer that is ABSENT is a declared absence -- the checker reports UNPROVEN and never assumes the binding it cannot read.",
+      "properties": {
+        "master_pointer": {
+          "type": "string",
+          "description": "Repo-relative path to the append-only master pointer (CURRENT-PC-MASTER.json). Link 1 compares its `current_sha256` against the file on disk."
+        },
+        "export_record": {
+          "type": "string",
+          "description": "Repo-relative path to the record the FBX export stage wrote. Link 2 reads it."
+        },
+        "export_fbx_sha_pointer": {
+          "type": "string",
+          "description": "JSON pointer to the FBX's own sha256 inside the export record. Defaults to /export/sha256."
+        },
+        "export_source_sha_pointer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "JSON pointer to the sha256 of the MASTER the FBX was exported from. Set it to NULL -- explicitly, not by omission -- when the export record does not carry one. A per-platform override cannot un-inherit a key by leaving it out, so an explicit null is the only way for a platform to say ''my export record has no source binding''. Link 2 is then UNPROVEN, which is the honest answer for an FBX whose parent was never written down."
+        },
+        "reference_comparison": {
+          "type": "string",
+          "description": "SR-16 / order Z Z2c: repo-relative path of the af-reference-comparison/1 record (anatomy against the bound generation OUTPUT, each garment against its approved pack sheet, deviations listed). tools/phase/pack_fidelity.py refuses to queue a candidate without it or with any listed deviation."
+        },
+        "export_source_path_pointer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "JSON pointer to the master's path inside the export record, for the human reading the report."
+        }
+      }
+    },
+    "commission": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Present ONLY when this avatar is made for one named person. It is the single thing that lets an OWNER-REFERENCE body profile become a release requirement: without it, `factory.motion.envelope.release_profiles` refuses one outright. One person's tape measurements are runtime evidence of a defect, not a specification, and a commercial avatar that strangers wear must not be certified against a private body.",
+      "required": [
+        "for",
+        "recorded_by",
+        "recorded_utc"
+      ],
+      "properties": {
+        "for": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The person this avatar was made for."
+        },
+        "recorded_by": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Who wrote this commission down. A RECORD, not a permission: nothing in this block authorises an upload, and every upload approval stays a per-run command-line flag."
+        },
+        "recorded_utc": {
+          "type": "string",
+          "minLength": 1
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

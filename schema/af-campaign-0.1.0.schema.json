@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "af-campaign-0.1.0.schema.json",
+  "title": "AF-C1 generation campaign definition",
+  "description": "One operator-authored generation run. This file is the ONLY place a provider name, a policy id and a spend ceiling are chosen together, which is what keeps `factory/` provider-neutral: the campaign names the generator, the code never does. It is committed, reviewable, and diffable - the spend limits for a run are a thing you can read in a pull request rather than a flag somebody typed at 2am.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "campaign_id",
+    "provider",
+    "policy_id",
+    "subject",
+    "mode",
+    "reference",
+    "candidates",
+    "limits",
+    "vault_root",
+    "ledger_root",
+    "review_root",
+    "rights"
+  ],
+  "properties": {
+    "schema_version": { "const": "af-campaign-0.1.0" },
+    "campaign_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,62}$" },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+
+    "provider": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,62}$",
+      "description": "Resolved through factory.generation.registry by name. There is NO fallback: if this provider refuses or fails, the campaign ends with a named refusal and a human chooses what happens next."
+    },
+    "policy_id": { "type": "string", "minLength": 1 },
+    "policy_overrides": {
+      "type": "object",
+      "description": "Campaign-level deviations from the named policy. Every override is recorded in the policy digest, so an overridden run can never be mistaken for a stock one."
+    },
+    "subject": {"enum": ["full_figure", "head", "hand", "arm", "cuff"],
+      "description": "What is being generated. A PART is not a figure: `hand` joined on 2026-09-08 for the Zyvrax hand rebuild, aligned on the wrist-interface plane the way `head` is aligned on the neck. The distinction is for the LEDGER -- a hand generated from hand views must never be comparable with a hand that arrived on a full figure. `arm` joined on 2026-09-15 for the Lord Z arm source reset, aligned on the approved wrist-interface plane and cut at the deltoid. ONE SIDE PER CALL: the left and right arms are separate subjects with separate campaigns, because a mirrored measurement is not a measurement. This enum and `factory.generation.contracts.Subject` must agree -- the Python enum gained `arm` first and this schema did not, which is what refused the first arm submission."},
+    "mode": { "enum": ["single_image", "multi_view", "text"] },
+
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pack_builder", "ordered_view_ids"],
+      "properties": {
+        "pack_builder": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The tracked module that builds the pack. Reference pixels have exactly one legal door."
+        },
+        "ordered_view_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "SEND ORDER, not a set. Index 0 must be the authoritative FRONT view."
+        },
+        "require_alpha_cut": {
+          "type": "boolean",
+          "description": "Refuse any view whose subject could not be separated defensibly, rather than sending a crop with a rectangle of concept sheet welded to the shoulder."
+        },
+        "expected_view_digests": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "description": "Optional pin. When present, a rebuilt pack whose crops differ is REFUSED rather than silently generating from different pixels."
+        }
+      }
+    },
+
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["slot_id", "seed"],
+        "properties": {
+          "slot_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,62}$" },
+          "seed": { "type": "integer", "minimum": 0 },
+          "policy_overrides": { "type": "object" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["batch_limit", "max_concurrent"],
+      "properties": {
+        "batch_limit": {
+          "type": "integer", "minimum": 1,
+          "description": "Hard ceiling on paid submissions for this campaign, enforced across resumes and across processes."
+        },
+        "max_concurrent": { "type": "integer", "minimum": 1 },
+        "credit_ceiling": {
+          "anyOf": [{ "type": "null" }, { "type": "integer", "minimum": 0 }],
+          "description": "Total projected credits this campaign may spend. When set, an UNKNOWN projected cost REFUSES rather than proceeding: a ceiling that cannot be evaluated is not a ceiling."
+        },
+        "projected_credits_per_task": {
+          "anyOf": [{ "type": "null" }, { "type": "integer", "minimum": 0 }],
+          "description": "From the vendor's published price list at authoring time, with `docs_version` recording which. null means the price was not machine-readable."
+        },
+        "poll_interval_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "poll_max_interval_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "stream_silence_timeout_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "task_timeout_seconds": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+
+    "spend": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "require_confirm_token": {
+          "anyOf": [{ "type": "null" }, { "type": "string", "minLength": 1 }],
+          "description": "The exact token the operator must type to authorise this campaign's spending, compared with hmac.compare_digest. null means no token is required - appropriate for a routine campaign once the pipeline is proven, never for a first live run."
+        },
+        "durable_authorization": {
+          "type": "boolean",
+          "description": "When true, one authorisation covers every slot in this campaign up to batch_limit, so an operator does not retype a token per candidate. It is still scoped to THIS campaign and still bounded by batch_limit."
+        }
+      }
+    },
+
+    "vault_root": { "type": "string", "minLength": 1 },
+    "ledger_root": { "type": "string", "minLength": 1 },
+    "review_root": { "type": "string", "minLength": 1 },
+
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "views": {
+          "type": "array",
+          "items": { "enum": ["front", "closeup", "profile", "three_quarter", "back"] },
+          "minItems": 1
+        },
+        "textured": { "type": "boolean" },
+        "untextured_companion": {
+          "type": "boolean",
+          "description": "Render the flat-shaded panel beside the textured one. Silhouette and surface are different questions and a texture can hide a bad form."
+        },
+        "baselines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "label"],
+            "properties": {
+              "key": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1 },
+              "mesh_path": { "type": "string" },
+              "mesh_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "note": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+
+    "rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rights_mode", "exact_reproduction", "reconstruction_authorized", "commercial_use_cleared", "plan_context"],
+      "properties": {
+        "rights_mode": { "type": "string", "minLength": 1 },
+        "exact_reproduction": { "const": false },
+        "reconstruction_authorized": { "type": "boolean" },
+        "commercial_use_cleared": { "type": "boolean" },
+        "plan_context": { "type": "string", "minLength": 1 },
+        "plan_context_source": { "enum": ["api", "user_declaration"] },
+        "plan_declared_by": { "type": "string" },
+        "plan_declared_utc": { "type": "string" },
+        "excluded_view_digests": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "note": { "type": "string" }
+      }
+    },
+
+    "docs_version": { "type": "string", "minLength": 1 },
+    "notes": { "type": "string" }
+  }
+}

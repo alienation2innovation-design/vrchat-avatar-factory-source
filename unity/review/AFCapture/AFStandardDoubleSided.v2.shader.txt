@@ -1,0 +1,43 @@
+// AF/StandardDoubleSided (v2, back faces lit from their own side): Unity's Standard BRDF as a surface shader with Cull Off, so faces render from BOTH sides.
+// Purpose (Gary's directive, 2026-10-30): the open commissure cracks show the WORLD through backface-culled geometry
+// (12,983 exact-background pixels measured inside one mouth view); double-sided rendering terminates those sight lines
+// on the far surface's dark interior instead.  Property names match Standard, so a material keeps its textures and
+// values across the swap.  In-repo authorship; no third-party code.  The torn-seam shapes REMAIN a defect either way —
+// hiding the background never closes lz-lip-edge-zigzag on its own.
+Shader "AF/StandardDoubleSided" {
+    Properties {
+        _Color ("Color", Color) = (1,1,1,1)
+        _MainTex ("Albedo (RGB)", 2D) = "white" {}
+        _BumpMap ("Normal Map", 2D) = "bump" {}
+        _Glossiness ("Smoothness", Range(0,1)) = 0.5
+        _Metallic ("Metallic", Range(0,1)) = 0.0
+    }
+    SubShader {
+        Tags { "RenderType"="Opaque" }
+        LOD 200
+        Cull Off
+        CGPROGRAM
+        #pragma surface surf Standard fullforwardshadows
+        #pragma target 3.0
+        sampler2D _MainTex;
+        sampler2D _BumpMap;
+        struct Input { float2 uv_MainTex; float2 uv_BumpMap; fixed facing : VFACE; };
+        half _Glossiness;
+        half _Metallic;
+        fixed4 _Color;
+        void surf (Input IN, inout SurfaceOutputStandard o) {
+            fixed4 c = tex2D (_MainTex, IN.uv_MainTex) * _Color;
+            o.Albedo = c.rgb;
+            o.Normal = UnpackNormal (tex2D (_BumpMap, IN.uv_BumpMap));
+            // 2026-11-26: a BACK face is lit with its own side's normal.  The first version lit it with the front normal, so the inside of the skin read black
+            // under a directional light: black slits at the finger and thumb bases when the fingers curl (worn z5c).  Mirroring the tangent-space normal about
+            // the surface (z) is the back side's normal; front faces are unchanged.
+            if (IN.facing < 0) o.Normal.z = -o.Normal.z;
+            o.Metallic = _Metallic;
+            o.Smoothness = _Glossiness;
+            o.Alpha = c.a;
+        }
+        ENDCG
+    }
+    FallBack "Diffuse"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "0193f2c4-51a7-7b3e-9d20-6c1a4f8e0006",
+  "type": "multi_image_to_3d",
+  "status": "FAILED",
+  "progress": 0,
+  "preceding_tasks": 0,
+  "model_urls": {},
+  "thumbnail_url": "",
+  "texture_urls": [],
+  "task_error": {
+    "type": "invalid_input",
+    "message": "The request was blocked by content moderation.",
+    "code": "moderation_blocked",
+    "doc_url": "https://docs.meshy.ai/en/api/errors#moderation_blocked"
+  },
+  "created_at": 1787961600000,
+  "started_at": 1787961612000,
+  "finished_at": 1787961619000,
+  "expires_at": 0,
+  "consumed_credits": 0
+}

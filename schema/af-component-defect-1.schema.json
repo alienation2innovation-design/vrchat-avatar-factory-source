@@ -1,0 +1,237 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-component-defect-1",
+  "title": "Frozen defect packet",
+  "description": "The one defect the next iteration may correct: the observed candidate (the parent, or a final assembly listing it among its inputs), the parent candidate and receipt, the rejection request/response, the bounded mask by hash, the plan/foundation digests, protected-neighbour pins, and the ONLY allowed module and test paths derived from component, next sequence and slug.",
+  "type": "object",
+  "required": [
+    "schema",
+    "avatar_id",
+    "lineage_id",
+    "defect_id",
+    "target_component_id",
+    "observed_candidate_sha256",
+    "observed_candidate_id",
+    "observed_gate",
+    "parent_candidate_sha256",
+    "parent_candidate_id",
+    "parent_receipt_path",
+    "parent_receipt_sha256",
+    "parent_sequence",
+    "next_sequence",
+    "next_iteration_id",
+    "request_id",
+    "request_path",
+    "request_sha256",
+    "response_path",
+    "response_sha256",
+    "response_verdict",
+    "visible_defect",
+    "intended_visible_change",
+    "camera_ids",
+    "mutable_mask",
+    "mutable_mask_path",
+    "mutable_mask_sha256",
+    "correction_spec_sha256",
+    "plan_sha256",
+    "foundation_sha256",
+    "protected_neighbor_hashes",
+    "iteration_module_path",
+    "iteration_test_path",
+    "dispatcher_path",
+    "writer_census_test_path"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "af-component-defect/1"
+    },
+    "avatar_id": {
+      "const": "lord-z"
+    },
+    "lineage_id": {
+      "const": "lord-z-full-rebuild-v1"
+    },
+    "defect_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_component_id": {
+      "type": "string",
+      "enum": [
+        "head-face-ears",
+        "neck-shoulders",
+        "torso-back-pelvis",
+        "upper-arms-elbows",
+        "forearms-wrists",
+        "hands-digits",
+        "thighs-knees",
+        "lower-legs-ankles-feet",
+        "tail",
+        "upper-garments",
+        "trousers-sash-panels",
+        "accessories"
+      ]
+    },
+    "observed_candidate_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "observed_candidate_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observed_gate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parent_candidate_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "parent_candidate_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parent_receipt_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parent_receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "parent_sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "next_sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "next_iteration_id": {
+      "type": "string",
+      "pattern": "^i[0-9]{3}$"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "response_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "response_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "response_verdict": {
+      "enum": [
+        "REJECT_VISUAL",
+        "CHANGE_AGAIN"
+      ]
+    },
+    "visible_defect": {
+      "type": "string",
+      "minLength": 1
+    },
+    "intended_visible_change": {
+      "type": "string",
+      "minLength": 1
+    },
+    "camera_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "mutable_mask": {
+      "type": "object",
+      "required": [
+        "vertex_ids",
+        "material_slots",
+        "interface_ids"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "vertex_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "material_slots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "interface_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "mutable_mask_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mutable_mask_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "correction_spec_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "plan_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "foundation_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "protected_neighbor_hashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "iteration_module_path": {
+      "type": "string",
+      "pattern": "^blender_scripts/authoring/lord_z/iterations/[a-z0-9_]+/i[0-9]{3}_[a-z0-9_]+\\.py$"
+    },
+    "iteration_test_path": {
+      "type": "string",
+      "pattern": "^tests/unit/avatar/lord_z_iterations/test_[a-z0-9_]+_i[0-9]{3}_[a-z0-9_]+\\.py$"
+    },
+    "dispatcher_path": {
+      "const": "blender_scripts/authoring/lord_z_component_stage.py"
+    },
+    "writer_census_test_path": {
+      "const": "tests/unit/supervisor/test_blend_write_paths.py"
+    },
+    "prior_selector_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prior_selector_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

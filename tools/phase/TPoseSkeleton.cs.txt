@@ -1,0 +1,179 @@
+// R-D1/R-D2 experiment (read-only against the model; writes the importer's humanDescription of the PROJECT COPY it runs in).
+// Rebuilds humanDescription.skeleton from the CURRENT model's transforms (fresh lengths, no inherited .meta skeleton), then
+// optionally lays each arm chain on the lateral axis (a computed T-pose reference; the scene and the skin bind are untouched).
+// Headless: Unity -batchmode -nographics -projectPath <project> -executeMethod TPoseSkeleton.Run -logFile <log>
+// Env: AF_HAND_KNUCKLE_ELEV_L / _R, AF_HANDS_REFERENCE (2026-11-21) and AF_LEGS_REFERENCE (2026-11-20, see below; unset = unchanged); AF_TPOSE=0|1 (default 1), AF_ROLL_L / AF_ROLL_R = extra roll degrees of the UpperArm about its lateral axis (default 0),
+//      AF_ROLL_LOWER_L / AF_ROLL_LOWER_R = the same for the LowerArm (default 0).
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+public static class TPoseSkeleton
+{
+    static void Walk(Transform t, List<Transform> into) { into.Add(t); foreach (Transform c in t) Walk(c, into); }
+
+    static float EnvF(string k, float d) { var v = Environment.GetEnvironmentVariable(k); float f; return v != null && float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) ? f : d; }
+
+    public static void Run()
+    {
+        string fbx = "Assets/LordZ/Model/lord-z.fbx";
+        var imp = (ModelImporter)AssetImporter.GetAtPath(fbx);
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(fbx));
+        var all = new List<Transform>(); Walk(model.transform, all);
+        var imported = new System.Text.StringBuilder();
+        foreach (var t in all) if (t.name.EndsWith("UpperArm") || t.name.EndsWith("LowerArm") || t.name.EndsWith("Hand")) imported.Append("{\"bone\":\"" + t.name + "\",\"local_rot\":[" + t.localRotation.x.ToString("R") + "," + t.localRotation.y.ToString("R") + "," + t.localRotation.z.ToString("R") + "," + t.localRotation.w.ToString("R") + "],\"world_rot\":[" + t.rotation.x.ToString("R") + "," + t.rotation.y.ToString("R") + "," + t.rotation.z.ToString("R") + "," + t.rotation.w.ToString("R") + "]},");
+        File.WriteAllText("imported-arm-frames.json", "[" + imported.ToString().TrimEnd(',') + "]");
+        bool tpose = EnvF("AF_TPOSE", 1) > 0.5f;
+        var appliedRoll = new Dictionary<string, float>();
+        var appliedLowerRoll = new Dictionary<string, float>();
+        if (tpose)
+        {
+            foreach (var side in new[] { "Left", "Right" })
+            {
+                float sx = side == "Left" ? 1f : -1f;           // Left arm points along the avatar's +X in this model's frame
+                var up = all.First(t => t.name == side + "UpperArm"); var lo = all.First(t => t.name == side + "LowerArm"); var ha = all.First(t => t.name == side + "Hand");
+                // the arm's own sign: whichever lateral direction the shoulder->wrist chord already leans toward
+                Vector3 lat = (ha.position - up.position).x >= 0 ? Vector3.right : Vector3.left;
+                foreach (var pair in new[] { (up, lo), (lo, ha) })
+                {
+                    Vector3 cur = (pair.Item2.position - pair.Item1.position).normalized;
+                    pair.Item1.rotation = Quaternion.FromToRotation(cur, lat) * pair.Item1.rotation;   // children keep their local pose, so they follow
+                }
+                float roll = EnvF("AF_ROLL_" + side.Substring(0, 1), 0f);
+                if (Mathf.Abs(roll) > 1e-6f) up.rotation = Quaternion.AngleAxis(roll, lat) * up.rotation;
+                appliedRoll[side] = roll;
+                // 2026-11-19: a candidate whose elbow joint was moved needs the FOREARM's reference roll as well: with the upper arm's residual solved to zero its
+                // forearm still came back from the Humanoid round trip turned about its own axis (measured, lord-z-ship-z4o).  Reference only, like the upper-arm roll:
+                // the scene and the skin bind are untouched.  Default 0 = exactly the earlier behaviour.
+                float rollLower = EnvF("AF_ROLL_LOWER_" + side.Substring(0, 1), 0f);
+                if (Mathf.Abs(rollLower) > 1e-6f) lo.rotation = Quaternion.AngleAxis(rollLower, lat) * lo.rotation;
+                appliedLowerRoll[side] = rollLower;
+            }
+        }
+        // 2026-11-20: two further REFERENCE-ONLY options, each off unless its variable is set (default = exactly the earlier behaviour); the scene and the skin bind are untouched.
+        //   AF_HAND_KNUCKLE_ELEV_L / _R : turn the Hand about the forearm axis until its knuckle line (little -> index proximal) has this elevation in the reference.  The arm
+        //       rolls above turn the whole chain, so the hand's reference turned with them (measured: lord-z-ship-z4p's hands came out 34 degrees rolled against its parent's);
+        //       VRChat reads wrist alignment from the T-Pose, so the hand's own reference is set separately, to a value MEASURED for that candidate.
+        //   AF_LEGS_REFERENCE=vertical | vertical_feet_forward : each leg hangs straight down from the hip (swing only; the foot follows), and with _feet_forward each foot is also turned to point forward (VRChat's IK Pose derives the knee's
+        //       bend direction from the reference: with the modelled stance stored, the SDK IK Pose showed the knee 41 degrees outward on lord-z).
+        //   AF_HANDS_REFERENCE=flat_along_forearm (2026-11-21): each Hand is stored STRAIGHT along its forearm (the hand joint -> middle knuckle line on the forearm axis)
+        //       with its knuckle line level, i.e. Unity's T-Pose hand: palm down, in line with the arm.  The bind's own wrist bend and roll are then read by Unity as a
+        //       POSE of the hand, not as the hand's neutral.  Measured on lord-z (v013 arms): with the forearm reference roll taken out as well, the SDK T-Pose shows the
+        //       whole chain within 1.5 degrees of its bind twist and the knuckle line at +1.9 degrees; the stored reference before had it at -16 / -18.
+        var handElevApplied = new Dictionary<string, string>();
+        var handsRefApplied = new Dictionary<string, string>();
+        string handsRef = Environment.GetEnvironmentVariable("AF_HANDS_REFERENCE") ?? "";
+        if (handsRef != "" && handsRef != "flat_along_forearm") throw new Exception("unknown AF_HANDS_REFERENCE: " + handsRef);
+        var legRollApplied = new Dictionary<string, float>();
+        string legsRef = Environment.GetEnvironmentVariable("AF_LEGS_REFERENCE") ?? "";
+        if (tpose)
+        {
+            foreach (var side in new[] { "Left", "Right" })
+            {
+                string ev = Environment.GetEnvironmentVariable("AF_HAND_KNUCKLE_ELEV_" + side.Substring(0, 1));
+                float target;
+                if (!string.IsNullOrEmpty(ev) && float.TryParse(ev, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out target))
+                {
+                    var lo = all.First(t => t.name == side + "LowerArm"); var ha = all.First(t => t.name == side + "Hand");
+                    var idx = all.FirstOrDefault(t => t.name == side + "IndexProximal"); var lit = all.FirstOrDefault(t => t.name == side + "LittleProximal");
+                    if (idx == null || lit == null) throw new Exception("AF_HAND_KNUCKLE_ELEV needs " + side + "IndexProximal and " + side + "LittleProximal");
+                    Vector3 f = (ha.position - lo.position).normalized;
+                    Func<float> elev = () => Mathf.Asin(Mathf.Clamp((idx.position - lit.position).normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+                    float before = elev();
+                    ha.rotation = Quaternion.AngleAxis(1f, f) * ha.rotation; float sgn = elev() > before ? 1f : -1f; ha.rotation = Quaternion.AngleAxis(-1f, f) * ha.rotation;
+                    for (int it = 0; it < 40; it++) { float d = target - elev(); if (Mathf.Abs(d) < 0.005f) break; ha.rotation = Quaternion.AngleAxis(sgn * d, f) * ha.rotation; }
+                    if (Mathf.Abs(target - elev()) > 0.1f) throw new Exception("hand reference did not reach knuckle elevation " + target + " on " + side + " (at " + elev() + ")");
+                    handElevApplied[side] = "{\"before_deg\":" + before.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + ",\"after_deg\":" + elev().ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "}";
+                }
+                if (handsRef == "flat_along_forearm")
+                {
+                    var lo = all.First(t => t.name == side + "LowerArm"); var ha = all.First(t => t.name == side + "Hand");
+                    var mid = all.FirstOrDefault(t => t.name == side + "MiddleProximal"); var idx = all.FirstOrDefault(t => t.name == side + "IndexProximal"); var lit = all.FirstOrDefault(t => t.name == side + "LittleProximal");
+                    if (mid == null || idx == null || lit == null) throw new Exception("AF_HANDS_REFERENCE needs " + side + "MiddleProximal, IndexProximal and LittleProximal");
+                    Vector3 f = (ha.position - lo.position).normalized;
+                    Func<float> off = () => Vector3.Angle((mid.position - ha.position).normalized, f);
+                    Func<float> elev = () => Mathf.Asin(Mathf.Clamp((idx.position - lit.position).normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+                    float off0 = off(), el0 = elev();
+                    ha.rotation = Quaternion.FromToRotation((mid.position - ha.position).normalized, f) * ha.rotation;
+                    Vector3 k = idx.position - lit.position; k -= f * Vector3.Dot(k, f);                // the knuckle line, across the forearm axis
+                    Vector3 want = k; want.y = 0;
+                    if (want.sqrMagnitude > 1e-8f && k.sqrMagnitude > 1e-8f) ha.rotation = Quaternion.FromToRotation(k.normalized, want.normalized) * ha.rotation;
+                    Func<float, string> R = x => x.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    handsRefApplied[side] = "{\"hand_off_forearm_before_deg\":" + R(off0) + ",\"hand_off_forearm_after_deg\":" + R(off()) + ",\"knuckle_elev_before_deg\":" + R(el0) + ",\"knuckle_elev_after_deg\":" + R(elev()) + "}";
+                }
+                if (legsRef == "vertical_feet_forward" || legsRef == "vertical")
+                {
+                    var ul = all.First(t => t.name == side + "UpperLeg"); var ll = all.First(t => t.name == side + "LowerLeg"); var ft = all.First(t => t.name == side + "Foot");
+                    var toe = all.FirstOrDefault(t => t.name == side + "Toes");
+                    Vector3 rgt = all.First(t => t.name == "RightUpperLeg").position - all.First(t => t.name == "LeftUpperLeg").position; rgt.y = 0; rgt.Normalize();
+                    Vector3 fwdRef = Vector3.Cross(rgt, Vector3.up).normalized;
+                    // AF_LEGS_FRACTION (default 1): how far toward straight-down each segment is swung; a candidate's measured value (the round trip decides)
+                    float lf = Mathf.Clamp01(EnvF("AF_LEGS_FRACTION", 1f));
+                    ul.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation((ll.position - ul.position).normalized, Vector3.down), lf) * ul.rotation;
+                    ll.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation((ft.position - ll.position).normalized, Vector3.down), lf) * ll.rotation;
+                    if (legsRef == "vertical_feet_forward" && toe != null) { Vector3 d = toe.position - ft.position; d.y = 0; if (d.sqrMagnitude > 1e-8f) ft.rotation = Quaternion.FromToRotation(d.normalized, fwdRef) * ft.rotation; }
+                }
+                else if (legsRef != "") throw new Exception("unknown AF_LEGS_REFERENCE: " + legsRef);
+                // AF_ROLL_UPPERLEG_L/_R, AF_ROLL_LOWERLEG_L/_R, AF_ROLL_FOOT_L/_R: reference roll of that bone about its OWN axis (hip->knee, knee->ankle; the foot about the
+                // shin's axis), children following, exactly as the arm rolls above.  Default 0.  The values are a candidate's measured calibration, verified by its round trip.
+                foreach (var seg in new[] { ("UpperLeg", "LowerLeg", "AF_ROLL_UPPERLEG_"), ("LowerLeg", "Foot", "AF_ROLL_LOWERLEG_"), ("Foot", "Foot", "AF_ROLL_FOOT_") })
+                {
+                    float r = EnvF(seg.Item3 + side.Substring(0, 1), 0f);
+                    legRollApplied[side + seg.Item1] = r;
+                    if (Mathf.Abs(r) < 1e-6f) continue;
+                    var a = all.First(t => t.name == side + seg.Item1);
+                    Vector3 ax = seg.Item1 == "Foot" ? (a.position - all.First(t => t.name == side + "LowerLeg").position).normalized : (all.First(t => t.name == side + seg.Item2).position - a.position).normalized;
+                    a.rotation = Quaternion.AngleAxis(r, ax) * a.rotation;
+                }
+            }
+        }
+        // the AFTER state of the same bones imported-arm-frames.json recorded BEFORE this loop, for a same-candidate before/after and a check that a requested roll actually moved the bone
+        var applied = new System.Text.StringBuilder();
+        foreach (var t in all) if (t.name.EndsWith("UpperArm") || t.name.EndsWith("LowerArm") || t.name.EndsWith("Hand")) applied.Append("{\"bone\":\"" + t.name + "\",\"local_rot\":[" + t.localRotation.x.ToString("R") + "," + t.localRotation.y.ToString("R") + "," + t.localRotation.z.ToString("R") + "," + t.localRotation.w.ToString("R") + "],\"world_rot\":[" + t.rotation.x.ToString("R") + "," + t.rotation.y.ToString("R") + "," + t.rotation.z.ToString("R") + "," + t.rotation.w.ToString("R") + "]},");
+        File.WriteAllText("applied-arm-frames.json", "[" + applied.ToString().TrimEnd(',') + "]");
+        var hd = imp.humanDescription;
+        // the FULL, unfiltered human[] mapping as it stood going into this script (ArmDivergence.cs filters this to arm/shoulder/hand only; this script only ever
+        // replaces hd.skeleton below, never hd.human, so this is also what it leaves behind -- recorded so the caller can PROVE that by diffing against a snapshot
+        // taken right after LordZShip.Build, instead of trusting that construction).
+        var humanBefore = new System.Text.StringBuilder();
+        foreach (var h in hd.human) humanBefore.Append("{\"human\":\"" + h.humanName + "\",\"bone\":\"" + h.boneName + "\"},");
+        // SYNTHETIC (tests only): AF_STALE=1 stores the pre-fix elbow lengths so the 2 mm detector has a real failing Avatar to catch
+        bool stale = EnvF("AF_STALE", 0) > 0.5f;
+        var skel = new List<SkeletonBone>();
+        foreach (var t in all) skel.Add(new SkeletonBone { name = t.name, position = t.localPosition, rotation = t.localRotation, scale = t.localScale });
+        if (stale) for (int i = 0; i < skel.Count; i++)
+        {
+            var b = skel[i];
+            if (b.name.EndsWith("LowerArm")) b.position = new Vector3(b.position.x, 0.17307234f, b.position.z);
+            if (b.name == "LeftHand") b.position = new Vector3(b.position.x, 0.24197927f, b.position.z);
+            skel[i] = b;
+        }
+        hd.skeleton = skel.ToArray();
+        imp.humanDescription = hd;
+        UnityEngine.Object.DestroyImmediate(model);
+        imp.SaveAndReimport();
+        // POST-reimport readback: humanBefore (above) only proves the mapping was intact going INTO this script's own
+        // SaveAndReimport; it says nothing about what that reimport itself produced. Re-fetch the importer and the
+        // instantiated model fresh (new objects, not the ones held before the reimport) so a mapping/skeleton change
+        // caused BY this reimport -- including a dropped eye slot -- cannot hide behind a before-snapshot that was
+        // always going to match itself.
+        var impAfter = (ModelImporter)AssetImporter.GetAtPath(fbx);
+        var hdAfter = impAfter.humanDescription;
+        var humanAfter = new System.Text.StringBuilder();
+        foreach (var h in hdAfter.human) humanAfter.Append("{\"human\":\"" + h.humanName + "\",\"bone\":\"" + h.boneName + "\"},");
+        var modelAfter = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(fbx));
+        var allAfter = new List<Transform>(); Walk(modelAfter.transform, allAfter);
+        var reimported = new System.Text.StringBuilder();
+        foreach (var t in allAfter) if (t.name.EndsWith("UpperArm") || t.name.EndsWith("LowerArm") || t.name.EndsWith("Hand")) reimported.Append("{\"bone\":\"" + t.name + "\",\"local_rot\":[" + t.localRotation.x.ToString("R") + "," + t.localRotation.y.ToString("R") + "," + t.localRotation.z.ToString("R") + "," + t.localRotation.w.ToString("R") + "],\"world_rot\":[" + t.rotation.x.ToString("R") + "," + t.rotation.y.ToString("R") + "," + t.rotation.z.ToString("R") + "," + t.rotation.w.ToString("R") + "]},");
+        File.WriteAllText("reimported-arm-frames.json", "[" + reimported.ToString().TrimEnd(',') + "]");
+        UnityEngine.Object.DestroyImmediate(modelAfter);
+        var rollJson = string.Join(",", appliedRoll.Select(kv => "\"" + kv.Key + "\":" + kv.Value.ToString("R")));
+        var lowerRollJson = string.Join(",", appliedLowerRoll.Select(kv => "\"" + kv.Key + "\":" + kv.Value.ToString("R")));
+        File.WriteAllText("tpose-skeleton.json", "{\"tpose\":" + (tpose ? "true" : "false") + ",\"stale\":" + (stale ? "true" : "false") + ",\"bones\":" + skel.Count +
+            ",\"applied_roll_deg\":{" + rollJson + "},\"applied_lower_roll_deg\":{" + lowerRollJson + "},\"hand_knuckle_elev\":{" + string.Join(",", handElevApplied.Select(kv => "\"" + kv.Key + "\":" + kv.Value)) + "},\"hands_reference\":\"" + handsRef + "\",\"hands_reference_applied\":{" + string.Join(",", handsRefApplied.Select(kv => "\"" + kv.Key + "\":" + kv.Value)) + "},\"applied_leg_roll_deg\":{" + string.Join(",", legRollApplied.Select(kv => "\"" + kv.Key + "\":" + kv.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture))) + "},\"legs_reference\":\"" + legsRef + "\",\"legs_fraction\":" + EnvF("AF_LEGS_FRACTION", 1f).ToString("R", System.Globalization.CultureInfo.InvariantCulture) + ",\"human\":[" + humanBefore.ToString().TrimEnd(',') + "],\"human_after_reimport\":[" + humanAfter.ToString().TrimEnd(',') + "]}");
+        EditorApplication.Exit(0);
+    }
+}

@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barrios-a2i.local/schema/af-body-profile-1.schema.json",
+  "title": "AF Body Profile 1",
+  "description": "A NORMALISED body, expressed as dimensionless ratios, that a commercial avatar must be wearable by. It replaces the release dependency on one person's tape measurements: Gary's Quest session is runtime evidence of a defect, not a specification, and `c8_reach.py` refusing to run without `measurements/gary-body.json` was right for a forensic wave and wrong for a product. EVERY NUMBER MUST CITE ITS DERIVATION. A profile whose ratios cannot say where they came from is a table with a decimal point on it, and this project has already recorded that the two standard anthropometric conventions disagree about this one rig by 76mm -- more than half the deficit being argued about. NORMALISATION IS AGAINST EYE HEIGHT, because that is what VRChat scales a wearer on; stature is carried alongside for diagnosis and is never the denominator. EXTENDED for digit proportions: four `ratios` keys covering the finger-length relations of a four-digit hand, a `prior_ratio` shape for values carried from a prior rather than derived, and the `provisional_why` / `provisional_expires_when` pair. The extension is purely additive -- no existing key, band, enum or constraint is widened, relaxed or removed, and every profile valid before it is valid after it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "profile_id",
+    "version",
+    "source",
+    "citation",
+    "ratios",
+    "directions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-body-profile/1"
+    },
+    "profile_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "convention",
+        "anthropometric_survey",
+        "percentile",
+        "synthetic",
+        "owner_reference"
+      ],
+      "description": "`convention` means the ratios follow a stated anthropometric CONVENTION whose arithmetic is written out in `citation`. `owner_reference` is one real person's body: usable for diagnosis and for explaining a headset report, and NEVER a release requirement unless the manifest declares a commission for that person."
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 40,
+      "description": "Where these numbers come from, in enough detail that a reader can redo the arithmetic. A citation that names no derivation and no document is not a citation."
+    },
+    "owner_reference": {
+      "type": "boolean",
+      "description": "true marks a profile as one named person's body. `envelope.release_profiles` refuses to return it unless the manifest declares `commission.for` matching."
+    },
+    "provisional": {
+      "type": "boolean",
+      "description": "true when the ratios are not yet backed by a citable table. A matrix cell scored against a provisional profile is reported as such and never counted as a pass."
+    },
+    "stature_m": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "The stature the derivation was done at, for diagnosis. NOT a requirement: everything scored is a ratio."
+    },
+    "ratios": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Dimensionless. Each is a band, not a point, because a body is a range and a single number pretends otherwise.",
+      "properties": {
+        "eye_height_over_stature": {
+          "$ref": "#/$defs/band"
+        },
+        "shoulder_width_over_stature": {
+          "$ref": "#/$defs/band"
+        },
+        "shoulder_width_over_eye_height": {
+          "$ref": "#/$defs/band"
+        },
+        "arm_span_over_stature": {
+          "$ref": "#/$defs/band"
+        },
+        "arm_span_over_eye_height": {
+          "$ref": "#/$defs/band"
+        },
+        "arm_chain_over_stature": {
+          "$ref": "#/$defs/band"
+        },
+        "shoulder_to_wrist_over_eye_height": {
+          "$ref": "#/$defs/band"
+        },
+        "shoulder_to_fingertip_over_eye_height": {
+          "$ref": "#/$defs/band"
+        },
+        "upper_arm_over_chain": {
+          "$ref": "#/$defs/band"
+        },
+        "lower_arm_over_chain": {
+          "$ref": "#/$defs/band"
+        },
+        "hand_over_chain": {
+          "$ref": "#/$defs/band"
+        },
+        "elbow_fraction": {
+          "$ref": "#/$defs/band"
+        },
+        "thumb_over_index": {
+          "$ref": "#/$defs/prior_ratio"
+        },
+        "thumb_over_little": {
+          "$ref": "#/$defs/prior_ratio"
+        },
+        "index_over_little": {
+          "$ref": "#/$defs/prior_ratio"
+        },
+        "middle_over_index": {
+          "$ref": "#/$defs/prior_ratio"
+        }
+      }
+    },
+    "directions": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/direction"
+      },
+      "description": "What this body needs to be able to REACH, per direction, scored separately and never pooled. A pooled reach score is exactly how shoulders 25% wider than human hid an arm chain that fails forward, overhead and across the body."
+    },
+    "notes": {
+      "type": "string"
+    },
+    "provisional_why": {
+      "type": "string",
+      "minLength": 20,
+      "description": "Why this profile is provisional. Required in spirit by the same rule factory/motion/gates.py already enforces for a provisional GATE, which may only be set beside a `why` and an `expires_when`. A profile that is provisional without saying why is indistinguishable from one somebody forgot to finish."
+    },
+    "provisional_expires_when": {
+      "type": "string",
+      "minLength": 20,
+      "description": "The concrete evidence that would end this profile's provisional status. Not a date: a described artefact somebody could go and produce."
+    }
+  },
+  "$defs": {
+    "band": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "low",
+        "high",
+        "derivation"
+      ],
+      "properties": {
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "target": {
+          "type": "number"
+        },
+        "derivation": {
+          "type": "string",
+          "minLength": 20
+        }
+      }
+    },
+    "direction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_over_eye_height",
+        "datum",
+        "derivation"
+      ],
+      "properties": {
+        "required_over_eye_height": {
+          "type": "number"
+        },
+        "datum": {
+          "enum": [
+            "centre",
+            "shoulder"
+          ],
+          "description": "WHERE THE REACH IS MEASURED FROM. Lateral reach is conventionally measured from the body's midline and forward reach from the shoulder, and comparing one against the other silently adds half a shoulder width to the answer."
+        },
+        "derivation": {
+          "type": "string",
+          "minLength": 20
+        },
+        "inverted": {
+          "type": "boolean",
+          "description": "true for a MINIMUM-reach direction, where the requirement is an upper bound: the wrist must be able to come WITHIN this distance, not beyond it."
+        }
+      }
+    },
+    "prior_ratio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "derivation",
+        "provenance_grade"
+      ],
+      "description": "A ratio carried from a PRIOR rather than derived here. It is a separate shape from `band` on purpose. `band` requires low and high because a body is a range; a prior often arrives as a mean with no range attached, and the honest record of that is a target with no bounds -- NOT a band invented around the mean, and NOT low and high both set to the mean, which would make every real measurement read as out-of-band. `provenance_grade` is required because a prior whose chain terminates in an unsourced assertion must say so at the point of use.",
+      "properties": {
+        "target": {
+          "type": "number"
+        },
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "derivation": {
+          "type": "string",
+          "minLength": 20
+        },
+        "provenance_grade": {
+          "enum": [
+            "PRIMARY_SOURCE",
+            "UNVERIFIED_SECONDARY"
+          ],
+          "description": "PRIMARY_SOURCE requires the citation to name the document, edition, table and page somebody actually opened. UNVERIFIED_SECONDARY means the value was carried from another document that asserts it without sourcing it, and it may never be promoted by being copied again."
+        }
+      },
+      "dependentRequired": {
+        "low": [
+          "high"
+        ],
+        "high": [
+          "low"
+        ]
+      }
+    }
+  }
+}

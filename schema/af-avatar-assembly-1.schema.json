@@ -1,0 +1,407 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-avatar-assembly-1",
+  "title": "Final assembly plan",
+  "description": "What the assembler may and may not do with the twelve frozen packages, which interfaces it joins, which components stay separate meshes, the shape-key policy and the visual gate. Derived from the foundation it pins. `separate_meshes` names the SOURCE (authoring) components that are not anatomical; the optional `delivery` block states the OUTPUT objects and the explicit source-to-delivery mapping.",
+  "type": "object",
+  "required": [
+    "schema",
+    "avatar_id",
+    "lineage_id",
+    "foundation_sha256",
+    "inputs",
+    "input_pins",
+    "join_interfaces",
+    "attachment_interfaces",
+    "anatomical_join",
+    "separate_meshes",
+    "may",
+    "may_not",
+    "shape_key_policy",
+    "seam_delta_tolerance_m",
+    "visual_gate",
+    "selector_path",
+    "version_pin_dir",
+    "staging_namespace",
+    "budgets"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "af-avatar-assembly/1"
+    },
+    "avatar_id": {
+      "const": "lord-z"
+    },
+    "lineage_id": {
+      "const": "lord-z-full-rebuild-v1"
+    },
+    "foundation_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "inputs": {
+      "type": "array",
+      "minItems": 12,
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "head-face-ears",
+          "neck-shoulders",
+          "torso-back-pelvis",
+          "upper-arms-elbows",
+          "forearms-wrists",
+          "hands-digits",
+          "thighs-knees",
+          "lower-legs-ankles-feet",
+          "tail",
+          "upper-garments",
+          "trousers-sash-panels",
+          "accessories"
+        ]
+      }
+    },
+    "input_pins": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "join_interfaces": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "attachment_interfaces": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "anatomical_join": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "head-face-ears",
+          "neck-shoulders",
+          "torso-back-pelvis",
+          "upper-arms-elbows",
+          "forearms-wrists",
+          "hands-digits",
+          "thighs-knees",
+          "lower-legs-ankles-feet",
+          "tail",
+          "upper-garments",
+          "trousers-sash-panels",
+          "accessories"
+        ]
+      }
+    },
+    "separate_meshes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "head-face-ears",
+          "neck-shoulders",
+          "torso-back-pelvis",
+          "upper-arms-elbows",
+          "forearms-wrists",
+          "hands-digits",
+          "thighs-knees",
+          "lower-legs-ankles-feet",
+          "tail",
+          "upper-garments",
+          "trousers-sash-panels",
+          "accessories"
+        ]
+      }
+    },
+    "may": {
+      "type": "object",
+      "additionalProperties": {
+        "const": true
+      }
+    },
+    "may_not": {
+      "type": "object",
+      "additionalProperties": {
+        "const": false
+      }
+    },
+    "shape_key_policy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seam_delta_tolerance_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "visual_gate": {
+      "const": "GATE-LZ-ASSEMBLY-PC-VISUAL"
+    },
+    "selector_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version_pin_dir": {
+      "type": "string",
+      "minLength": 1
+    },
+    "staging_namespace": {
+      "type": "string",
+      "minLength": 1
+    },
+    "budgets": {
+      "type": "object"
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "amendment",
+        "meshes",
+        "toggles",
+        "counts_hidden_geometry",
+        "body_coverage_when_trousers_hidden",
+        "acceptance",
+        "feasibility_evidence"
+      ],
+      "properties": {
+        "schema": {
+          "const": "af-assembly-delivery/1"
+        },
+        "amendment": {
+          "type": "object",
+          "required": [
+            "id",
+            "date",
+            "by",
+            "reviewed",
+            "supersedes",
+            "independent_controls"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "date": {
+              "type": "string",
+              "minLength": 1
+            },
+            "by": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reviewed": {
+              "type": "string",
+              "minLength": 1
+            },
+            "supersedes": {
+              "type": "string",
+              "minLength": 1
+            },
+            "independent_controls": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "meshes": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "skinned",
+              "sources",
+              "weld_between_sources",
+              "source_identity"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{2,62}$"
+              },
+              "kind": {
+                "enum": [
+                  "body",
+                  "garment"
+                ]
+              },
+              "skinned": {
+                "type": "boolean"
+              },
+              "sources": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "enum": [
+                    "head-face-ears",
+                    "neck-shoulders",
+                    "torso-back-pelvis",
+                    "upper-arms-elbows",
+                    "forearms-wrists",
+                    "hands-digits",
+                    "thighs-knees",
+                    "lower-legs-ankles-feet",
+                    "tail",
+                    "upper-garments",
+                    "trousers-sash-panels",
+                    "accessories"
+                  ]
+                }
+              },
+              "weld_between_sources": {
+                "const": false
+              },
+              "source_identity": {
+                "const": "retained"
+              }
+            }
+          }
+        },
+        "toggles": {
+          "type": "array",
+          "minItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "source",
+              "independent",
+              "mechanism",
+              "key",
+              "required",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "enum": [
+                  "head-face-ears",
+                  "neck-shoulders",
+                  "torso-back-pelvis",
+                  "upper-arms-elbows",
+                  "forearms-wrists",
+                  "hands-digits",
+                  "thighs-knees",
+                  "lower-legs-ankles-feet",
+                  "tail",
+                  "upper-garments",
+                  "trousers-sash-panels",
+                  "accessories"
+                ]
+              },
+              "independent": {
+                "const": true
+              },
+              "mechanism": {
+                "enum": [
+                  "shape_key"
+                ]
+              },
+              "key": {
+                "type": "string",
+                "pattern": "^Toggle_[A-Za-z0-9_]+_off$"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "status": {
+                "enum": [
+                  "REQUIRED",
+                  "PARKED"
+                ]
+              }
+            }
+          }
+        },
+        "counts_hidden_geometry": {
+          "const": true
+        },
+        "body_coverage_when_trousers_hidden": {
+          "const": true
+        },
+        "acceptance": {
+          "type": "array",
+          "minItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "requires",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "enum": [
+                  "default_appearance",
+                  "materials",
+                  "independent_toggles",
+                  "deformation_poses",
+                  "weights_audit_full",
+                  "assembly_budget",
+                  "unity_parity",
+                  "runtime_controls"
+                ]
+              },
+              "requires": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "const": "REQUIRED_UNPROVEN"
+              }
+            }
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "feasibility_evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "establishes",
+            "does_not_establish"
+          ],
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "establishes": {
+              "type": "string"
+            },
+            "does_not_establish": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

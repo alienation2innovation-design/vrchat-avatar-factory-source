@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ledger-record-0.1.0.schema.json",
+  "title": "AF-C1 durable remote-generation ledger record",
+  "description": "One candidate slot's durable state. Written atomically (temp + os.replace) BEFORE any network call and after every state change, so that a machine that loses power mid-submit can still answer the only question that matters: have I already paid for this? FORBIDDEN CONTENT: no API key, no Authorization header, no signed asset URL, no image bytes. Signed URLs are recorded by shape only (host + path digest); the writer takes an explicit allow-list of fields rather than redacting a dump.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_version",
+    "contract_version",
+    "revision",
+    "campaign_id",
+    "slot_id",
+    "provider",
+    "state",
+    "state_history",
+    "request_fingerprint",
+    "submit_attempts",
+    "policy_id",
+    "policy_version",
+    "policy_digest",
+    "reference_pack_digest",
+    "ordered_view_ids",
+    "ordered_view_digests",
+    "subject",
+    "mode",
+    "seed",
+    "created_utc",
+    "updated_utc",
+    "factory_commit",
+    "docs_version"
+  ],
+  "properties": {
+    "record_version": { "const": "afgen-ledger-record-0.1.0" },
+    "contract_version": { "const": "afgen-remote-contract-0.1.0" },
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonic. A reader that sees a lower revision than it already holds has found a rolled-back write and must refuse."
+    },
+    "campaign_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,62}$" },
+    "slot_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,62}$" },
+    "provider": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,62}$" },
+    "state": {
+      "enum": [
+        "PREPARED", "AUTHORIZED", "SUBMITTING", "SUBMITTED", "PENDING",
+        "IN_PROGRESS", "SUCCEEDED_REMOTE", "SUCCEEDED_DOWNLOAD_PENDING",
+        "VAULTED", "RENDERED", "TECHNICAL_PASS", "VISUAL_PASS",
+        "SUBMISSION_OUTCOME_UNKNOWN", "ASSETS_EXPIRED", "FAILED_REMOTE",
+        "FAILED_LOCAL", "CANCELLED_REMOTE", "REFUSED"
+      ]
+    },
+    "state_history": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "at_utc"],
+        "properties": {
+          "state": { "type": "string", "minLength": 1 },
+          "at_utc": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string" },
+          "reconciled": { "type": "boolean" }
+        }
+      }
+    },
+    "request_fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "idempotency_key": { "type": "string", "minLength": 1 },
+    "submit_attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "HARD CAP. The schema itself refuses a record claiming two submissions for one slot; another generation requires another slot."
+    },
+    "policy_id": { "type": "string", "minLength": 1 },
+    "policy_version": { "type": "string", "minLength": 1 },
+    "policy_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "payload_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "reference_pack_id": { "type": "string", "minLength": 1 },
+    "reference_pack_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "ordered_view_ids": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Send order. Index 0 is the authoritative front view."
+    },
+    "ordered_view_digests": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    },
+    "excluded_view_digests": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    },
+    "subject": { "type": "string", "minLength": 1 },
+    "mode": { "type": "string", "minLength": 1 },
+    "seed": { "type": "integer", "minimum": 0 },
+    "endpoint_key": { "type": "string" },
+    "remote_task_id": {
+      "anyOf": [{ "type": "null" }, { "type": "string", "minLength": 1 }],
+      "description": "null means no task is known to exist. Once non-null it is never cleared: clearing it is the same act as authorising a second payment."
+    },
+    "remote_status_raw": { "type": "string" },
+    "submitted_utc": { "anyOf": [{ "type": "null" }, { "type": "string" }] },
+    "remote_created_ms": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+    "remote_started_ms": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+    "remote_finished_ms": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+    "remote_expires_ms": {
+      "anyOf": [{ "type": "null" }, { "type": "integer" }],
+      "description": "When the vendor's signed asset URLs stop working. Past this, recovery costs new credits and the state is ASSETS_EXPIRED."
+    },
+    "progress": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+    "queue_depth": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+    "consumed_credits": {
+      "anyOf": [{ "type": "null" }, { "type": "integer" }],
+      "description": "null is UNKNOWN and is NEVER rendered as 0. 'We do not know what this cost' and 'this cost nothing' are different sentences."
+    },
+    "projected_credits": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+    "task_error": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": { "type": "string" },
+            "message": { "type": "string" },
+            "code": { "type": "string" },
+            "doc_url": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "last_disposition": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "enum": ["RETRYABLE_SAME_TASK", "RETRYABLE_NO_TASK_CREATED",
+                   "NON_RETRYABLE", "SUBMISSION_OUTCOME_UNKNOWN"]
+        }
+      ]
+    },
+    "last_error": { "anyOf": [{ "type": "null" }, { "type": "string" }] },
+    "poll_attempts": { "type": "integer", "minimum": 0 },
+    "download_attempts": { "type": "integer", "minimum": 0 },
+    "downloads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "state"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["mesh", "texture", "pbr", "thumbnail", "metadata"] },
+          "state": { "enum": ["pending", "downloading", "verified", "failed"] },
+          "sha256": { "anyOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{64}$" }] },
+          "bytes": { "anyOf": [{ "type": "null" }, { "type": "integer", "minimum": 0 }] },
+          "url_host": { "type": "string" },
+          "url_path_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "error": { "anyOf": [{ "type": "null" }, { "type": "string" }] }
+        }
+      }
+    },
+    "vault_dir": { "anyOf": [{ "type": "null" }, { "type": "string" }] },
+    "provenance_path": { "anyOf": [{ "type": "null" }, { "type": "string" }] },
+    "review_dir": { "anyOf": [{ "type": "null" }, { "type": "string" }] },
+    "spend_authorization": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["campaign_id", "granted_by", "granted_utc", "max_tasks"],
+          "properties": {
+            "campaign_id": { "type": "string" },
+            "granted_by": { "type": "string" },
+            "granted_utc": { "type": "string" },
+            "max_tasks": { "type": "integer", "minimum": 1 },
+            "max_credits": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+            "confirm_token_supplied": {
+              "type": "boolean",
+              "description": "WHETHER a token was supplied, never the token. Recording the value would put the password in every record."
+            },
+            "note": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "api_key_fingerprint": {
+      "anyOf": [{ "type": "null" }, { "type": "string" }],
+      "description": "A non-reversing id for the key used, so an audit can tell two keys apart. Never the key."
+    },
+    "plan_context": { "type": "string" },
+    "created_utc": { "type": "string", "minLength": 1 },
+    "updated_utc": { "type": "string", "minLength": 1 },
+    "factory_commit": { "type": "string", "minLength": 1 },
+    "docs_version": { "type": "string", "minLength": 1 },
+    "notes": { "type": "string" }
+  },
+  "allOf": [
+    {
+      "description": "A record in SUBMITTING or later that claims zero submissions is internally inconsistent, and the inconsistency points the dangerous way (towards submitting again).",
+      "if": {
+        "properties": {
+          "state": {
+            "enum": ["SUBMITTING", "SUBMITTED", "PENDING", "IN_PROGRESS",
+                     "SUCCEEDED_REMOTE", "SUCCEEDED_DOWNLOAD_PENDING",
+                     "VAULTED", "RENDERED", "TECHNICAL_PASS", "VISUAL_PASS",
+                     "SUBMISSION_OUTCOME_UNKNOWN", "ASSETS_EXPIRED",
+                     "CANCELLED_REMOTE"]
+          }
+        },
+        "required": ["state"]
+      },
+      "then": { "properties": { "submit_attempts": { "const": 1 } } }
+    },
+    {
+      "description": "Every state that asserts a vendor-side task exists must carry the task id that proves it.",
+      "if": {
+        "properties": {
+          "state": {
+            "enum": ["SUBMITTED", "PENDING", "IN_PROGRESS", "SUCCEEDED_REMOTE",
+                     "SUCCEEDED_DOWNLOAD_PENDING", "VAULTED", "RENDERED",
+                     "TECHNICAL_PASS", "VISUAL_PASS", "ASSETS_EXPIRED",
+                     "CANCELLED_REMOTE"]
+          }
+        },
+        "required": ["state"]
+      },
+      "then": {
+        "properties": { "remote_task_id": { "type": "string", "minLength": 1 } },
+        "required": ["remote_task_id"]
+      }
+    },
+    {
+      "description": "VAULTED or later means we hold the artifacts ourselves.",
+      "if": {
+        "properties": {
+          "state": { "enum": ["VAULTED", "RENDERED", "TECHNICAL_PASS", "VISUAL_PASS"] }
+        },
+        "required": ["state"]
+      },
+      "then": {
+        "properties": { "vault_dir": { "type": "string", "minLength": 1 } },
+        "required": ["vault_dir", "downloads"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": "af-motion-contract/1",
+  "contract_id": "synthetic-humanoid-hand-3",
+  "version": "1.0.0",
+  "title": "Three-digit clawed hand",
+  "applies_to": ["humanoid_derived"],
+  "required_sweeps": [
+    "arm.rest",
+    "arm.tpose",
+    "hand.curl_graded"
+  ],
+  "required_gates": [
+    "no_stray_weights",
+    "no_cross_digit_weights",
+    "rest_is_t_pose"
+  ],
+  "tolerated_unmeasured": [
+    {
+      "gate": "distal_digit_gap",
+      "why": "The claw sits against the palm at rest by design, so the 5mm clearance rule has no undisputed measurement point on this hand yet.",
+      "expires_when": "a posed sweep records the clearance ABOVE the crotch on a claw, which is the measurement the gate was written against on a finger."
+    }
+  ],
+  "not_applicable": [
+    {
+      "gate": "thumb_opposition",
+      "why": "There is no thumb. A gate about a thumb cannot be measured on a hand that does not have one, and calling that UNMEASURED would imply somebody should go and look."
+    }
+  ],
+  "thresholds": {
+    "no_webbing": {
+      "limit": 0.30,
+      "why": "The claw and the index share a membrane by design up to a third of the digit; the archetype declares it rather than failing it."
+    }
+  },
+  "compatibility_profiles": ["adult-p50-mixed"],
+  "directions": ["lateral", "forward", "overhead", "cross_body", "to_chest"],
+  "notes": "The awkward archetype. It exercises a moved threshold, an argued NOT_APPLICABLE and a tolerated UNMEASURED in one contract."
+}

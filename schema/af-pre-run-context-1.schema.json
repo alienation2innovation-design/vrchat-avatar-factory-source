@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "af-pre-run-context-1",
+  "title": "Pre-run context (one attempt's admission)",
+  "description": "What ONE attempt was admitted against, before it ran. Carries no result data at all: if it could, it would have to be rewritten when the run ended, and a rewritten admission proves nothing about what was admitted. Every dependency claim must name a receipt digest -- a claim with nothing behind it is how a PARTIAL lane once satisfied its successors' dependency edges. Produced by factory/fidelity/context.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "mission_authority_digest",
+    "avatar",
+    "milestone",
+    "task_id",
+    "attempt_id",
+    "dependency_claims",
+    "base_sha",
+    "input_artifact_hashes",
+    "owned_paths",
+    "forbidden_paths",
+    "utc",
+    "digest"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-pre-run-context/1"
+    },
+    "mission_authority_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "avatar": {
+      "type": "string",
+      "minLength": 1
+    },
+    "milestone": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lineage": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attempt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dependency_claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "receipt_digest"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "receipt_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "base_sha": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      ]
+    },
+    "input_artifact_hashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "owned_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "forbidden_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

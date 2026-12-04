@@ -1,0 +1,339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": true,
+  "$id": "https://garyos.local/schema/face-producer-receipt-2.schema.json",
+  "title": "face-producer-receipt/2",
+  "description": "A CLAIM by the complete-face producer. It is evidence only through the operation record of a REGISTERED tool, re-verified live (factory.qa.face_records.producer_receipt_problems). A handwritten receipt is never authority. Option B (Codex ruling): Relay_Body is built from the exact reviewed INTERFACE mesh (the derivative topology carrier) with the two accepted packets spliced through their index maps; the Meshy source stays the binding appearance/construction source. The receipt therefore also binds the source path+sha256, both index-map hashes, the budget<->source registration and the protected-region proof. It also binds the SOURCE RECONSTRUCTION of the carrier (Codex ruling: no normals-only repair): positions kept with measured distance, normals / UV correspondence / base colour / normal map / metallic-roughness / emission / alpha / material images restored from the Meshy source with hit evidence; the full evidence is the hashed file the block names.",
+  "required": [
+    "schema",
+    "product",
+    "lineage",
+    "candidate_path",
+    "candidate_sha256",
+    "left_packet_sha256",
+    "right_packet_sha256",
+    "source_sha256",
+    "control_set_hash",
+    "interface_sha256",
+    "inputs",
+    "operation",
+    "operation_record",
+    "synthetic_control",
+    "source",
+    "index_maps",
+    "registration",
+    "protected_region_proof",
+    "interface_role",
+    "reconstruction"
+  ],
+  "properties": {
+    "schema": {
+      "const": "face-producer-receipt/2"
+    },
+    "product": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lineage": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "left_packet_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "right_packet_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "control_set_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "interface_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "sha256"
+        ],
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "required": [
+        "stage",
+        "plan_id",
+        "writer_id",
+        "operation_id"
+      ],
+      "properties": {
+        "stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plan_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "writer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "operation_record": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "synthetic_control": {
+      "type": "boolean"
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "description": "The exact Meshy source (binding appearance/construction source); sha256 must equal source_sha256."
+    },
+    "index_maps": {
+      "type": "object",
+      "required": [
+        "left",
+        "right"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "left": {
+          "type": "object",
+          "required": [
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "right": {
+          "type": "object",
+          "required": [
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      },
+      "description": "Packet-to-interface vertex index maps used for the splice, one per side."
+    },
+    "registration": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "The budget<->source registration transform. Never null."
+    },
+    "protected_region_proof": {
+      "type": "object",
+      "required": [
+        "identical"
+      ],
+      "properties": {
+        "identical": {
+          "const": true
+        }
+      },
+      "description": "Proof that everything outside the declared editable windows is preserved from the interface; identical must be true. Normals outside the windows are the declared source reconstruction (normals_as_declared_identical), packet-authored normals are kept (window_normals_identical)."
+    },
+    "interface_role": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the interface is for: the approved derivative topology carrier, never the appearance authority."
+    },
+    "appearance_authority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "result_kind": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reconstruction": {
+      "type": "object",
+      "description": "The source-reconstruction evidence block: counts, distance stats, ambiguity, facing, texel coverage, the evidence hash and the source triangle identity digest. exterior_miss must be 0 (an unresolved exterior miss refuses the production). The receipt reader re-reads the bound evidence file and the candidate bytes.",
+      "required": [
+        "schema",
+        "evidence_path",
+        "evidence_file_sha256",
+        "evidence_sha256",
+        "hits_path",
+        "hits_file_sha256",
+        "policy_sha256",
+        "position_policy",
+        "source_sha256",
+        "source_triangle_array_sha256",
+        "registration_id",
+        "synthetic_control",
+        "totals",
+        "reconstructed_groups",
+        "native_groups_untouched",
+        "channels_baked"
+      ],
+      "properties": {
+        "schema": {
+          "const": "relay-producer-reconstruction/1"
+        },
+        "evidence_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_file_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "evidence_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "hits_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hits_file_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "policy_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "position_policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_triangle_array_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "registration_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "synthetic_control": {
+          "type": "boolean"
+        },
+        "totals": {
+          "type": "object",
+          "required": [
+            "vertex_miss",
+            "texel_miss",
+            "exterior_miss",
+            "texel_hit",
+            "chart_texels"
+          ],
+          "properties": {
+            "exterior_miss": {
+              "const": 0
+            },
+            "vertex_miss": {
+              "const": 0
+            },
+            "texel_miss": {
+              "const": 0
+            }
+          }
+        },
+        "reconstructed_groups": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "native_groups_untouched": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "channels_baked": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

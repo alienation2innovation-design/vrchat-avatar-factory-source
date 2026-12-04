@@ -1,0 +1,175 @@
+// Diagnostic, read-only (2026-11-19): images of the exact built prefab's ORIGINAL renderers and materials in arm poses the solved arm-motion set did not
+// reach (forward reach, across the body) and with the fingers closed, with the cross-body corrective shapes set to the weight their proximity ramp gives
+// for the marker distance measured in that pose (the controller's response to the parameter is verified separately by the FX build).  Each pose that
+// drives a shape is rendered twice, driven and with the shapes at 0, from the same cameras.  Nothing is saved; no asset is written.
+// Editor Humanoid muscle poses with a fixed pelvis: not VRChat tracking, IK or contact behaviour.
+//   Unity.exe -projectPath P -executeMethod ArmInspect.Run -afPrefab Assets/...prefab -afOut DIR
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+public static class ArmInspect
+{
+    static string Arg(string k, string d) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : d; }
+    static string F(float v) { return v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture); }
+
+    class Pose { public string name; public float du, fb, el; public bool rest, fist; public string only; }
+
+    public static void Run()
+    {
+        string outDir = Arg("-afOut", "arm-inspect");
+        Directory.CreateDirectory(outDir);
+        int code = 0;
+        try { Inner(outDir); }
+        catch (Exception e) { File.WriteAllText(Path.Combine(outDir, "ERROR.txt"), e.ToString()); code = 1; }
+        EditorApplication.Exit(code);
+    }
+
+    static void Inner(string outDir)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Arg("-afPrefab", ""));
+        if (prefab == null) throw new Exception("prefab not found");
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        AFCapture.subject = go;
+        var anim = go.GetComponent<Animator>();
+        var handler = new HumanPoseHandler(anim.avatar, go.transform);
+        var rest = new HumanPose(); handler.GetHumanPose(ref rest);
+        var names = HumanTrait.MuscleName;
+        Func<string, int> mi = n => { int k = Array.IndexOf(names, n); if (k < 0) throw new Exception("no muscle " + n); return k; };
+        var body = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(s => s.name == "Lord_Z_Base_Body");
+        Func<HumanBodyBones, Transform> T = b => anim.GetBoneTransform(b);
+        Vector3 right = (T(HumanBodyBones.RightUpperArm).position - T(HumanBodyBones.LeftUpperArm).position); right.y = 0; right.Normalize();
+        Vector3 up = Vector3.up, fwd = Vector3.Cross(right, up); if (fwd.z < 0) fwd = -fwd;
+        var chest = T(HumanBodyBones.UpperChest) ?? T(HumanBodyBones.Chest);
+        Vector3 chestC = chest.position;
+
+        foreach (var l in new[] { (new Vector3(35, -35, 0), 1.0f), (new Vector3(25, 150, 0), 0.5f), (new Vector3(-40, 90, 0), 0.35f), (new Vector3(-60, 0, 0), 0.25f) })
+        { var lg = new GameObject("L"); var lc = lg.AddComponent<Light>(); lc.type = LightType.Directional; lc.intensity = l.Item2; lg.transform.rotation = Quaternion.Euler(l.Item1); }
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.55f, 0.55f, 0.58f);
+        const int IW = 900, IH = 760;
+        var cam = new GameObject("Cam").AddComponent<Camera>(); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.80f, 0.80f, 0.82f); cam.fieldOfView = 30; cam.nearClipPlane = 0.02f; cam.farClipPlane = 50; cam.aspect = IW / (float)IH;
+        Action<string, Vector3, Vector3, float> shot = (file, target, from, half) =>
+        {
+            float dist = half / Mathf.Tan(15f * Mathf.Deg2Rad);
+            cam.transform.position = target + from.normalized * dist; cam.transform.LookAt(target, Mathf.Abs(Vector3.Dot(from.normalized, up)) > 0.95f ? fwd : up);
+            AFCapture.Save(cam, Path.Combine(outDir, file), IW, IH);
+        };
+
+        var poses = new List<Pose> {
+            new Pose { name = "01_rest", rest = true },
+            new Pose { name = "02_forward_low", du = -0.3f, fb = -0.5f, el = 1f },
+            new Pose { name = "03_forward_level", du = 0f, fb = -0.5f, el = 1f },
+            new Pose { name = "04_forward_far", du = 0f, fb = -0.75f, el = 1f },
+            new Pose { name = "05_across_level", du = 0f, fb = -1f, el = 1f },
+            new Pose { name = "06_across_low", du = -0.3f, fb = -1f, el = 1f },
+            new Pose { name = "07_across_low_left_only", du = -0.3f, fb = -1f, el = 1f, only = "Left" },
+            new Pose { name = "08_across_low_right_only", du = -0.3f, fb = -1f, el = 1f, only = "Right" },
+            new Pose { name = "09_across_low_elbow_bent_left_only", du = -0.3f, fb = -1f, el = -0.1f, only = "Left" },
+            new Pose { name = "10_across_low_elbow_bent_right_only", du = -0.3f, fb = -1f, el = -0.1f, only = "Right" },
+            new Pose { name = "11_fists_forward_elbow_bent", du = -0.3f, fb = -0.25f, el = -0.1f, fist = true },
+            new Pose { name = "12_open_hands_forward_elbow_bent", du = -0.3f, fb = -0.25f, el = -0.1f },
+            new Pose { name = "13_return_rest", rest = true },
+        };
+        // -afPoseSet shoulders (2026-11-21): side and overhead raises, both sides together and each alone, with back and shoulder close views.  The default set is unchanged.
+        bool shoulders = Arg("-afPoseSet", "") == "shoulders";
+        if (shoulders)
+            poses = new List<Pose> {
+                new Pose { name = "01_rest", rest = true },
+                new Pose { name = "21_side_low", du = -0.3f, fb = 0.3f, el = 1f },
+                new Pose { name = "22_side_mid", du = 0.1f, fb = 0.3f, el = 1f },
+                new Pose { name = "23_side_level", du = 0.4f, fb = 0.3f, el = 1f },
+                new Pose { name = "24_side_high", du = 0.7f, fb = 0.3f, el = 1f },
+                new Pose { name = "25_overhead", du = 1f, fb = 0.3f, el = 1f },
+                new Pose { name = "26_overhead_left_only", du = 1f, fb = 0.3f, el = 1f, only = "Left" },
+                new Pose { name = "27_overhead_right_only", du = 1f, fb = 0.3f, el = 1f, only = "Right" },
+                new Pose { name = "28_overhead_forward", du = 1f, fb = 0f, el = 1f },
+                new Pose { name = "29_side_level_elbow_bent", du = 0.4f, fb = 0.3f, el = -0.1f },
+                new Pose { name = "30_return_rest", rest = true },
+            };
+        string[] fingers = { "Thumb", "Index", "Middle", "Ring", "Little" };
+        var shapes = new[] { ("Left", "ARM_A_CrossBody_Left", 0.50f, 0.72f), ("Left", "ARM_A_CrossBodyDeep_Left", 0.86f, 1.00f), ("Right", "ARM_A_CrossBody_Right", 0.50f, 0.72f), ("Right", "ARM_A_CrossBodyDeep_Right", 0.86f, 1.00f) };
+        foreach (var s in shapes) if (body.sharedMesh.GetBlendShapeIndex(s.Item2) < 0) throw new Exception("shape missing: " + s.Item2);
+        var allT = go.GetComponentsInChildren<Transform>(true);
+        Func<string, Transform> find = n => { var t = allT.FirstOrDefault(x => x.name == n); if (t == null) throw new Exception("marker missing: " + n); return t; };
+        var rows = new List<string>();
+        foreach (var p in poses)
+        {
+            var m = (float[])rest.muscles.Clone();
+            if (!p.rest)
+                foreach (var sd in new[] { "Left", "Right" })
+                {
+                    if (p.only != null && p.only != sd) continue;
+                    m[mi(sd + " Arm Down-Up")] = p.du; m[mi(sd + " Arm Front-Back")] = p.fb; m[mi(sd + " Forearm Stretch")] = p.el;
+                    if (p.fist)
+                        for (int k = 0; k < names.Length; k++)
+                            if (names[k].StartsWith(sd + " ") && fingers.Any(f => names[k].Contains(f)) && names[k].EndsWith("Stretched")) m[k] = -1f;
+                }
+            var hp = new HumanPose { bodyPosition = rest.bodyPosition, bodyRotation = rest.bodyRotation, muscles = m };
+            handler.SetHumanPose(ref hp);
+            var info = new List<string>(); var weights = new Dictionary<string, float>(); bool any = false;
+            foreach (var sd in new[] { "Left", "Right" })
+            {
+                string q = "AFP_CrossBody_" + sd.Substring(0, 1);
+                float d = Vector3.Distance(find("AFP_" + q + "_S").position, find("AFP_" + q + "_R").position);
+                float prox = Mathf.Max(0f, 1f - Mathf.Max(0f, d - 0.066f) / 0.15f);
+                var ua = T(sd == "Left" ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm); var la = T(sd == "Left" ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                var ha = T(sd == "Left" ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                Vector3 dir = (la.position - ua.position).normalized, o = sd == "Left" ? -right : right;
+                float elev = Mathf.Asin(Mathf.Clamp(Vector3.Dot(dir, up), -1f, 1f)) * Mathf.Rad2Deg, azim = Mathf.Atan2(Vector3.Dot(dir, fwd), Vector3.Dot(dir, o)) * Mathf.Rad2Deg;
+                float elbow = Vector3.Angle(dir, (ha.position - la.position).normalized);
+                var ws = new List<string>();
+                foreach (var s in shapes.Where(x => x.Item1 == sd))
+                { float w = 100f * Mathf.Clamp01((prox - s.Item3) / (s.Item4 - s.Item3)); weights[s.Item2] = w; if (w > 0.01f) any = true; ws.Add("\"" + s.Item2 + "\":" + F(w)); }
+                Vector3 hl = ha.position - chestC;
+                info.Add("\"" + sd + "\":{\"distance_mm\":" + F(d * 1000f) + ",\"proximity\":" + F(prox) + ",\"upper_arm_elevation_deg\":" + F(elev) + ",\"upper_arm_azimuth_deg\":" + F(azim) + ",\"elbow_deg\":" + F(elbow) +
+                         ",\"hand_from_chest_m\":{\"toward_the_other_side\":" + F(Vector3.Dot(hl, -o)) + ",\"up\":" + F(hl.y) + ",\"forward\":" + F(Vector3.Dot(hl, fwd)) + "},\"weights\":{" + string.Join(",", ws) + "}}");
+            }
+            var passes = any ? new[] { "driven", "shapes0" } : new[] { "driven" };
+            foreach (var pass in passes)
+            {
+                foreach (var s in shapes) body.SetBlendShapeWeight(body.sharedMesh.GetBlendShapeIndex(s.Item2), pass == "driven" ? weights[s.Item2] : 0f);
+                Vector3 c = chestC + up * 0.02f;
+                shot(p.name + "_" + pass + "_front.png", c, fwd, 0.58f);
+                shot(p.name + "_" + pass + "_front_left34.png", c, fwd - right * 0.8f + up * 0.15f, 0.58f);
+                shot(p.name + "_" + pass + "_front_right34.png", c, fwd + right * 0.8f + up * 0.15f, 0.58f);
+                shot(p.name + "_" + pass + "_top.png", c, up, 0.58f);
+                shot(p.name + "_" + pass + "_chest_close_front.png", c + up * 0.03f, fwd + up * 0.1f, 0.30f);
+                if (shoulders)
+                {
+                    shot(p.name + "_" + pass + "_wide_front.png", c + up * 0.15f, fwd, 0.95f);
+                    shot(p.name + "_" + pass + "_wide_back.png", c + up * 0.15f, -fwd, 0.95f);
+                    foreach (var sd in new[] { "Left", "Right" })
+                    {
+                        var ua = T(sd == "Left" ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm); Vector3 o = sd == "Left" ? -right : right;
+                        shot(p.name + "_" + pass + "_shoulder" + sd + "_front.png", ua.position, fwd + o * 0.25f + up * 0.1f, 0.28f);
+                        shot(p.name + "_" + pass + "_shoulder" + sd + "_back.png", ua.position, -fwd + o * 0.25f + up * 0.1f, 0.28f);
+                        shot(p.name + "_" + pass + "_shoulder" + sd + "_above.png", ua.position, up + o * 0.2f, 0.28f);
+                    }
+                }
+                if (p.fist || p.name.StartsWith("12_"))
+                    foreach (var sd in new[] { "Left", "Right" })
+                    {
+                        var ha = T(sd == "Left" ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand); var la = T(sd == "Left" ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                        Vector3 along = (ha.position - la.position).normalized, hc = ha.position + along * 0.06f, o = sd == "Left" ? -right : right;
+                        shot(p.name + "_" + pass + "_hand" + sd + "_from_front.png", hc, fwd + up * 0.2f, 0.15f);
+                        shot(p.name + "_" + pass + "_hand" + sd + "_from_outside.png", hc, o + up * 0.1f, 0.15f);
+                        shot(p.name + "_" + pass + "_hand" + sd + "_from_inside.png", hc, -o + up * 0.1f, 0.15f);
+                        shot(p.name + "_" + pass + "_hand" + sd + "_from_above.png", hc, up, 0.15f);
+                        shot(p.name + "_" + pass + "_hand" + sd + "_from_below.png", hc, -up, 0.15f);
+                    }
+            }
+            foreach (var s in shapes) body.SetBlendShapeWeight(body.sharedMesh.GetBlendShapeIndex(s.Item2), 0f);
+            rows.Add("{\"pose\":\"" + p.name + "\",\"only\":" + (p.only == null ? "null" : "\"" + p.only + "\"") + ",\"rest\":" + (p.rest ? "true" : "false") + ",\"fist\":" + (p.fist ? "true" : "false") +
+                     ",\"muscles\":{\"arm_down_up\":" + F(p.du) + ",\"arm_front_back\":" + F(p.fb) + ",\"forearm_stretch\":" + F(p.el) + "},\"rendered\":[\"" + string.Join("\",\"", passes) + "\"]," + string.Join(",", info) + "}");
+        }
+        handler.SetHumanPose(ref rest);
+        File.WriteAllText(Path.Combine(outDir, "arm-inspect.json"), "{\"schema\":\"lead-arm-inspect/1\",\"prefab\":\"" + Arg("-afPrefab", "") +
+            "\",\"note\":\"Editor Humanoid muscle poses, pelvis fixed; shape weights are set from the marker distance through the configured ramps (0.50-0.72, 0.86-1.00); original renderers and materials baked per image; nothing saved; not VRChat\",\"poses\":[" +
+            string.Join(",\n", rows) + "]}");
+    }
+}

@@ -1,0 +1,503 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-identity-contract-2",
+  "title": "Identity contract, version 2 (lineage-bound, five-digit capable)",
+  "description": "Which character is this, for a NEW lineage. Version 1 stays byte-compatible for historical consumers and is never reinterpreted. Version 2 adds an explicit lineage id, a predecessor record by full sha256, and validates that count_per_hand, the enumerated digit names, the required digit bones, the forbidden patterns and both-side ancestry AGREE -- it carries no character-name-specific count literal. A candidate selects this contract only by path and full sha256; a free alias never does.",
+  "type": "object",
+  "required": [
+    "schema",
+    "contract_id",
+    "version",
+    "avatar_id",
+    "display_name",
+    "lineage_id",
+    "why",
+    "supersedes",
+    "identity_is_not_a_count",
+    "aliases",
+    "objects",
+    "core_bones",
+    "forbidden",
+    "digits",
+    "optional_deformation_bones",
+    "sellable_export",
+    "publish"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "bone_name": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+    },
+    "string_list": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "why": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "af-identity-contract/2"
+    },
+    "contract_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "avatar_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lineage_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "why": {
+      "$ref": "#/definitions/why"
+    },
+    "supersedes": {
+      "type": "object",
+      "required": [
+        "contract_path",
+        "sha256",
+        "scope",
+        "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "contract_path": {
+          "type": "string",
+          "pattern": "^contracts/identity/[a-z0-9-]+\\.json$"
+        },
+        "sha256": {
+          "$ref": "#/definitions/sha256"
+        },
+        "scope": {
+          "const": "NEW_WORK_ONLY"
+        },
+        "why": {
+          "$ref": "#/definitions/why"
+        }
+      }
+    },
+    "identity_is_not_a_count": {
+      "type": "object",
+      "required": [
+        "rule",
+        "instead"
+      ],
+      "properties": {
+        "rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instead": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "aliases": {
+      "type": "object",
+      "required": [
+        "why",
+        "canonical_slug",
+        "slugs",
+        "bare_stems",
+        "display_names",
+        "datablock_prefixes",
+        "not_an_avatar_id",
+        "predecessor_namespaces",
+        "retained_paths_cite"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "$ref": "#/definitions/why"
+        },
+        "canonical_slug": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slugs": {
+          "$ref": "#/definitions/string_list"
+        },
+        "bare_stems": {
+          "$ref": "#/definitions/string_list"
+        },
+        "display_names": {
+          "$ref": "#/definitions/string_list"
+        },
+        "datablock_prefixes": {
+          "$ref": "#/definitions/string_list"
+        },
+        "not_an_avatar_id": {
+          "type": "object",
+          "required": [
+            "why",
+            "tokens"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "why": {
+              "$ref": "#/definitions/why"
+            },
+            "tokens": {
+              "$ref": "#/definitions/string_list"
+            }
+          }
+        },
+        "predecessor_namespaces": {
+          "$ref": "#/definitions/string_list"
+        },
+        "retained_paths_cite": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "product_resolution": {
+      "description": "OPTIONAL. Names that resolve to this product for LESSON RETRIEVAL only. Never read by find_contract or resolve_alias, never a chronicle member, never a lineage.",
+      "type": "object",
+      "required": [
+        "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "$ref": "#/definitions/why"
+        },
+        "spelling_variants": {
+          "type": "object",
+          "required": [
+            "why",
+            "tokens"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "why": {
+              "$ref": "#/definitions/why"
+            },
+            "tokens": {
+              "$ref": "#/definitions/string_list"
+            }
+          }
+        },
+        "release_variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "why"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              "why": {
+                "$ref": "#/definitions/why"
+              },
+              "lineage_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "manifest_path": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "objects": {
+      "type": "object",
+      "required": [
+        "why",
+        "armature_names",
+        "body_mesh_names",
+        "companion_mesh_names"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "$ref": "#/definitions/why"
+        },
+        "armature_names": {
+          "$ref": "#/definitions/string_list"
+        },
+        "body_mesh_names": {
+          "$ref": "#/definitions/string_list"
+        },
+        "companion_mesh_names": {
+          "$ref": "#/definitions/string_list"
+        },
+        "name_collision_policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "core_bones": {
+      "type": "object",
+      "required": [
+        "why",
+        "required",
+        "character_bones",
+        "ancestry"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "$ref": "#/definitions/why"
+        },
+        "cite": {
+          "type": "string"
+        },
+        "required": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/definitions/bone_name"
+          }
+        },
+        "character_bones": {
+          "type": "object",
+          "required": [
+            "why",
+            "required"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "why": {
+              "$ref": "#/definitions/why"
+            },
+            "required": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/definitions/bone_name"
+              }
+            }
+          }
+        },
+        "ancestry": {
+          "type": "object",
+          "required": [
+            "why",
+            "descendant_of"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "why": {
+              "$ref": "#/definitions/why"
+            },
+            "descendant_of": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/bone_name"
+              }
+            }
+          }
+        }
+      }
+    },
+    "forbidden": {
+      "type": "object",
+      "required": [
+        "why",
+        "bone_patterns",
+        "vertex_group_patterns"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "$ref": "#/definitions/why"
+        },
+        "bone_patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "vertex_group_patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "digits": {
+      "type": "object",
+      "required": [
+        "why",
+        "count_per_hand",
+        "names",
+        "joints",
+        "bone_name",
+        "sides"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "$ref": "#/definitions/why"
+        },
+        "cite": {
+          "type": "string"
+        },
+        "count_per_hand": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][a-z]+$"
+          }
+        },
+        "joints": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][a-z]+$"
+          }
+        },
+        "bone_name": {
+          "const": "{side}{digit}{joint}"
+        },
+        "sides": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "Left",
+              "Right"
+            ]
+          }
+        }
+      }
+    },
+    "optional_deformation_bones": {
+      "type": "object",
+      "required": [
+        "why",
+        "patterns",
+        "unmatched_extra_bones"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "$ref": "#/definitions/why"
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unmatched_extra_bones": {
+          "type": "object",
+          "required": [
+            "policy",
+            "why"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "report_not_refuse"
+            },
+            "why": {
+              "$ref": "#/definitions/why"
+            }
+          }
+        }
+      }
+    },
+    "sellable_export": {
+      "type": "object",
+      "required": [
+        "why",
+        "forbidden_name_tokens",
+        "allowlist_cite"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "$ref": "#/definitions/why"
+        },
+        "forbidden_name_tokens": {
+          "$ref": "#/definitions/string_list"
+        },
+        "allowlist_cite": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "publish": {
+      "type": "object",
+      "required": [
+        "why",
+        "blueprint_id_reuse",
+        "predecessor_manifest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "why": {
+          "$ref": "#/definitions/why"
+        },
+        "blueprint_id_reuse": {
+          "const": "FORBIDDEN"
+        },
+        "predecessor_manifest": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^manifests/[a-z0-9-]+\\.json$"
+            },
+            "sha256": {
+              "$ref": "#/definitions/sha256"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+// R-C: read-only. What does Unity's humanoid Avatar believe about the arm chain, versus the scene's bind bones?
+// Headless: Unity -batchmode -nographics -projectPath <project> -executeMethod ArmDivergence.Run -logFile <log>
+// Output: <project>/arm-divergence.json  (copied by the caller into the evidence folder). Writes nothing else.
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+
+public static class ArmDivergence
+{
+    static string V(Vector3 v) { return "[" + v.x.ToString("R") + "," + v.y.ToString("R") + "," + v.z.ToString("R") + "]"; }
+
+    public static void Run()
+    {
+        string fbx = "Assets/LordZ/Model/lord-z.fbx";
+        var imp = AssetImporter.GetAtPath(fbx) as ModelImporter;
+        var sb = new StringBuilder("{");
+        var hd = imp.humanDescription;
+        sb.Append("\"importer\":{\"animationType\":\"" + imp.animationType + "\",\"avatarSetup\":\"" + imp.avatarSetup + "\",\"globalScale\":" + imp.globalScale.ToString("R") + ",\"useFileScale\":" + (imp.useFileScale ? "true" : "false") + ",");
+        sb.Append("\"armStretch\":" + hd.armStretch.ToString("R") + ",\"upperArmTwist\":" + hd.upperArmTwist.ToString("R") + ",\"lowerArmTwist\":" + hd.lowerArmTwist.ToString("R") + ",\"legStretch\":" + hd.legStretch.ToString("R") + ",\"hasTranslationDoF\":" + (hd.hasTranslationDoF ? "true" : "false") + "},");
+        sb.Append("\"skeleton\":[");
+        bool first = true;
+        foreach (var s in hd.skeleton)
+        {
+            if (!first) sb.Append(","); first = false;
+            sb.Append("{\"name\":\"" + s.name + "\",\"position\":" + V(s.position) + ",\"scale\":" + V(s.scale) + "}");
+        }
+        sb.Append("],\"human\":[");
+        first = true;
+        foreach (var h in hd.human)
+        {
+            if (!(h.humanName.Contains("Arm") || h.humanName.Contains("Hand") && !h.humanName.Contains("Thumb") && !h.humanName.Contains("Index") && !h.humanName.Contains("Middle") && !h.humanName.Contains("Ring") && !h.humanName.Contains("Little") || h.humanName.Contains("Shoulder"))) continue;
+            if (!first) sb.Append(","); first = false;
+            sb.Append("{\"human\":\"" + h.humanName + "\",\"bone\":\"" + h.boneName + "\",\"useDefaultLimits\":" + (h.limit.useDefaultValues ? "true" : "false") + ",\"min\":" + V(h.limit.min) + ",\"max\":" + V(h.limit.max) + ",\"center\":" + V(h.limit.center) + ",\"axisLength\":" + h.limit.axisLength.ToString("R") + "}");
+        }
+        sb.Append("]");
+        // the instantiated prefab's bind bones, for a same-frame comparison
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/LordZ/Prefabs/LordZ_Ship.prefab");
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        var anim = go.GetComponent<Animator>();
+        var allBones = new StringBuilder();
+        foreach (var t in go.GetComponentsInChildren<Transform>(true)) allBones.Append((allBones.Length > 0 ? "," : "") + "{\"name\":\"" + t.name + "\",\"local\":" + V(t.localPosition) + "}");
+        sb.Append(",\"scene_all\":[" + allBones + "]");
+        sb.Append(",\"scene\":{\"rootScale\":" + V(go.transform.lossyScale) + ",\"avatar\":\"" + (anim != null && anim.avatar != null ? anim.avatar.name : "none") + "\",\"avatarIsHuman\":" + (anim != null && anim.avatar != null && anim.avatar.isHuman ? "true" : "false") + ",\"bones\":[");
+        first = true;
+        foreach (var hb in new[] { HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand })
+        {
+            var t = anim.GetBoneTransform(hb); if (t == null) continue;
+            if (!first) sb.Append(","); first = false;
+            sb.Append("{\"slot\":\"" + hb + "\",\"name\":\"" + t.name + "\",\"local\":" + V(t.localPosition) + ",\"world\":" + V(t.position) + ",\"lossyScale\":" + V(t.lossyScale) + "}");
+        }
+        sb.Append("]}}");
+        Object.DestroyImmediate(go);
+        File.WriteAllText("arm-divergence.json", sb.ToString());
+        EditorApplication.Exit(0);
+    }
+}

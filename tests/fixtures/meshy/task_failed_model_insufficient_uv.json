@@ -1,0 +1,21 @@
+{
+  "id": "0193f2c4-51a7-7b3e-9d20-6c1a4f8e0004",
+  "type": "remesh",
+  "status": "FAILED",
+  "progress": 0,
+  "preceding_tasks": 0,
+  "model_urls": {},
+  "thumbnail_url": "",
+  "texture_urls": [],
+  "task_error": {
+    "type": "invalid_input",
+    "message": "The input model does not have sufficient UV coverage.",
+    "code": "model_insufficient_uv",
+    "doc_url": "https://docs.meshy.ai/en/api/errors#model_insufficient_uv"
+  },
+  "created_at": 1787961600000,
+  "started_at": 1787961612000,
+  "finished_at": 1787961631000,
+  "expires_at": 0,
+  "consumed_credits": 0
+}

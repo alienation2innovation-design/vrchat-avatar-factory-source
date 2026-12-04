@@ -1,0 +1,96 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-handmap-adoption-1",
+  "title": "Handmap adoption receipt",
+  "description": "The reviewed adoption of the eight untracked handmap files the Task 0 intake recorded: every ACCEPTED path by name with the full hash the intake bound, a review note and its parsed dependencies; every allowlisted path that was not accepted with an explicit NOT_ACCEPTED decision; and the outcome of running the accepted tests. Omission is never acceptance.",
+  "type": "object",
+  "required": [
+    "schema",
+    "avatar_id",
+    "lineage_id",
+    "intake",
+    "reviewed_by",
+    "allowlist",
+    "decisions",
+    "not_accepted",
+    "test_evidence",
+    "accepted_paths",
+    "accepted_count"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "af-handmap-adoption/1"},
+    "avatar_id": {"const": "lord-z"},
+    "lineage_id": {"const": "lord-z-full-rebuild-v1"},
+    "intake": {
+      "type": "object",
+      "required": ["selection_path", "selection_sha256", "intake_record_path", "intake_record_sha256", "git_sha"],
+      "additionalProperties": false,
+      "properties": {
+        "selection_path": {"type": "string", "minLength": 1},
+        "selection_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "intake_record_path": {"type": "string", "minLength": 1},
+        "intake_record_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "git_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+      }
+    },
+    "reviewed_by": {"type": "string", "minLength": 1},
+    "allowlist": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {"type": "string", "pattern": "^(factory/handmap|tests/unit/handmap)/[A-Za-z0-9_]+\\.py$"}
+    },
+    "decisions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256", "decision", "review", "dependencies"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {"type": "string", "pattern": "^(factory/handmap|tests/unit/handmap)/[A-Za-z0-9_]+\\.py$"},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "decision": {"const": "ACCEPTED"},
+          "review": {"type": "string", "minLength": 1},
+          "dependencies": {
+            "type": "object",
+            "required": ["tracked", "untracked_at_intake"],
+            "additionalProperties": false,
+            "properties": {
+              "tracked": {"type": "array", "items": {"type": "string"}},
+              "untracked_at_intake": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
+    "not_accepted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256", "decision", "why"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {"type": "string"},
+          "sha256": {"type": ["string", "null"]},
+          "decision": {"const": "NOT_ACCEPTED"},
+          "why": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "test_evidence": {
+      "type": "object",
+      "required": ["paths", "command", "exit_code", "summary"],
+      "additionalProperties": false,
+      "properties": {
+        "paths": {"type": "array", "items": {"type": "string"}},
+        "command": {"type": "array", "items": {"type": "string"}},
+        "exit_code": {"type": "integer", "const": 0},
+        "summary": {"type": "string"}
+      }
+    },
+    "accepted_paths": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "accepted_count": {"type": "integer", "minimum": 1, "maximum": 8}
+  }
+}

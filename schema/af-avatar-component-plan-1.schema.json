@@ -1,0 +1,186 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-avatar-component-plan-1",
+  "title": "Component plan",
+  "description": "One of the twelve component plans, derived from the foundation whose loader-computed digest it pins. Declares sources by census member id, owned surfaces, protected neighbours, interface ids, dependency order, bilateral policy, garment/item construction fields and the twelve required stages.",
+  "type": "object",
+  "required": [
+    "schema",
+    "avatar_id",
+    "lineage_id",
+    "component_id",
+    "kind",
+    "foundation_sha256",
+    "source_ids",
+    "owned_surfaces",
+    "protected_neighbors",
+    "interface_ids",
+    "depends_on",
+    "bilateral",
+    "required_stages",
+    "construction",
+    "visual_gate",
+    "package_namespace",
+    "pin_path",
+    "version_pin_dir",
+    "review_selector",
+    "correction_selector"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "af-avatar-component-plan/1"
+    },
+    "avatar_id": {
+      "const": "lord-z"
+    },
+    "lineage_id": {
+      "const": "lord-z-full-rebuild-v1"
+    },
+    "component_id": {
+      "type": "string",
+      "enum": [
+        "head-face-ears",
+        "neck-shoulders",
+        "torso-back-pelvis",
+        "upper-arms-elbows",
+        "forearms-wrists",
+        "hands-digits",
+        "thighs-knees",
+        "lower-legs-ankles-feet",
+        "tail",
+        "upper-garments",
+        "trousers-sash-panels",
+        "accessories"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "anatomy",
+        "garment",
+        "item"
+      ]
+    },
+    "foundation_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_ids": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "owned_surfaces": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "protected_neighbors": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "head-face-ears",
+          "neck-shoulders",
+          "torso-back-pelvis",
+          "upper-arms-elbows",
+          "forearms-wrists",
+          "hands-digits",
+          "thighs-knees",
+          "lower-legs-ankles-feet",
+          "tail",
+          "upper-garments",
+          "trousers-sash-panels",
+          "accessories"
+        ]
+      }
+    },
+    "interface_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "depends_on": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "head-face-ears",
+          "neck-shoulders",
+          "torso-back-pelvis",
+          "upper-arms-elbows",
+          "forearms-wrists",
+          "hands-digits",
+          "thighs-knees",
+          "lower-legs-ankles-feet",
+          "tail",
+          "upper-garments",
+          "trousers-sash-panels",
+          "accessories"
+        ]
+      }
+    },
+    "bilateral": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "left",
+          "right"
+        ]
+      }
+    },
+    "required_stages": {
+      "type": "array",
+      "minItems": 12,
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "construction": {
+      "type": "object"
+    },
+    "intent_records": {
+      "description": "OPTIONAL. Paths of the item intent records (schema af-component-intent/1) this plan binds before any surface is touched. Absent on every legacy plan, which loads unchanged; a route that needs intent refuses when it is absent (factory/components/intent.py).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^contracts/components/lord-z/intent/[a-z-]+\\.json$"
+      }
+    },
+    "visual_gate": {
+      "type": "string",
+      "pattern": "^GATE-LZ-COMPONENT-[A-Z-]+-VISUAL$"
+    },
+    "package_namespace": {
+      "type": "string",
+      "pattern": "^builds/_components/lord-z/lord-z-full-rebuild-v1/[a-z-]+/$"
+    },
+    "pin_path": {
+      "type": "string",
+      "pattern": "^contracts/components/lord-z/packages/[a-z-]+\\.json$"
+    },
+    "version_pin_dir": {
+      "type": "string",
+      "pattern": "^contracts/components/lord-z/packages/[a-z-]+/$"
+    },
+    "review_selector": {
+      "type": "string",
+      "pattern": "^runtime/lord-z/reviews/[a-z-]+\\.json$"
+    },
+    "correction_selector": {
+      "type": "string",
+      "pattern": "^runtime/lord-z/corrections/[a-z-]+\\.json$"
+    }
+  }
+}

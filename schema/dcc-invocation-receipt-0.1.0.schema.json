@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dcc-invocation-receipt-0.1.0",
+  "title": "External tool invocation receipt",
+  "description": "What ONE invocation of an external tool actually did, recorded by the factory adapter that ran it and never by the tool. Every field is a measurement taken around the process: the executable's identity by digest, the exact argument vector, the environment allow-list that was applied, start and end, the exit code, and every produced artifact by digest and size. A receipt that could be written by the tool would be the tool grading itself.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "attempt_id",
+    "capability",
+    "technology_id",
+    "outcome",
+    "executable",
+    "argv",
+    "environment_allowlist",
+    "input_manifest_sha256",
+    "started_utc",
+    "ended_utc",
+    "exit_code",
+    "stdout_sha256",
+    "stderr_sha256",
+    "artifacts"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dcc-invocation-receipt/0.1.0"
+    },
+    "attempt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capability": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "technology_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outcome": {
+      "enum": [
+        "COMPLETED",
+        "FAILED",
+        "OPERATOR_ACTION_REQUIRED",
+        "REFUSED"
+      ],
+      "description": "OPERATOR_ACTION_REQUIRED is an interactive tool handing back to a human. It is neither a failure nor an unattended success and must never be read as either."
+    },
+    "executable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "sha256_declared_by",
+        "sha256_pre_run",
+        "sha256_post_run",
+        "version",
+        "version_evidence"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "the DECLARED digest, copied from the pin file's exe_sha256 into the plan at prepare; never supplied by a caller"
+        },
+        "sha256_declared_by": {
+          "const": "pin",
+          "description": "the only admissible source of the declaration; a receipt whose digest came from anywhere else is not this schema"
+        },
+        "sha256_pre_run": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "measured from the bytes at the pinned path immediately before launch; the launch does not happen unless it equals sha256"
+        },
+        "sha256_post_run": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "measured again after the process ended; null when nothing could be read. A value other than sha256 is a REFUSED outcome and no artifact is accepted"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "the EXACT version observed; never a range, never 'latest'"
+        },
+        "version_evidence": {
+          "enum": [
+            "stdout",
+            "digest"
+          ],
+          "description": "stdout: the program printed this version for the pin's version_args and it matched exactly. digest: the pin declares no version command; the version is the pin's LABEL for bytes whose sha256 matched the declaration before launch and after the run, and it was not read from the program's output here"
+        }
+      }
+    },
+    "argv": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "an argument VECTOR. A shell string is refused before this is written."
+    },
+    "environment_allowlist": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "input_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "started_utc": {
+      "type": "string",
+      "minLength": 20
+    },
+    "ended_utc": {
+      "type": "string",
+      "minLength": 20
+    },
+    "exit_code": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "stdout_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "stderr_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "operator_instruction": {
+      "type": "string",
+      "description": "present only when outcome is OPERATOR_ACTION_REQUIRED: what the human is asked to do next"
+    },
+    "refusals": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

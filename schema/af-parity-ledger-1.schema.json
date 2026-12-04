@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barrios-a2i.local/schema/af-parity-ledger-1.schema.json",
+  "title": "AF Parity Ledger 1",
+  "description": "One row per platform event, APPEND-ONLY. Never rewritten, never deleted: a rollback is a new `rollback_to` row, which is the same discipline CURRENT-PC-MASTER.json already uses for masters. This file is the factory's own record of what was transmitted and when, and it is half of the SERVER binding -- VRChat exposes no bundle hash, so link 5 binds a server package to a row here by `created_at`, and the schema says so out loud in `server_binding` rather than letting a reader mistake a timestamp for a content hash.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "avatar_id", "rows"],
+  "properties": {
+    "schema": {"const": "af-parity-ledger/1"},
+    "avatar_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"},
+    "note": {"type": "string"},
+    "rows": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/row"}
+    }
+  },
+  "$defs": {
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "utc", "sequence"],
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Position in the append-only order, assigned by the writer and never reused. Two rows with one sequence is a corrupted ledger, not a tie."
+        },
+        "event": {
+          "enum": [
+            "generation_opened",
+            "platform_built",
+            "platform_uploaded",
+            "platform_server_confirmed",
+            "platform_attested",
+            "attestation_invalidated",
+            "rollback_to",
+            "note",
+            "human_test_requested",
+            "human_test_result"
+          ]
+        },
+        "utc": {"type": "string", "minLength": 1},
+        "platform": {
+          "type": ["string", "null"],
+          "description": "The ADVERTISED platform name from manifest.platforms (Windows, Android, ...). Null only on generation_opened, which is about the master and not about any one platform."
+        },
+        "intended_generation": {"type": ["string", "null"]},
+        "generation": {
+          "type": ["string", "null"],
+          "description": "The generation this event actually carried, which during a staged recovery is legitimately not the intended one."
+        },
+        "source_sha256": {"type": ["string", "null"]},
+        "motion_certificate_id": {"type": ["string", "null"]},
+        "motion_certificate_sha256": {"type": ["string", "null"]},
+        "staged_digests": {
+          "type": ["object", "null"],
+          "description": "asset path -> sha256, as actually imported. This is what makes a build able to prove which bytes it used.",
+          "additionalProperties": {"type": "string"}
+        },
+        "bundle_sha256": {"type": ["string", "null"]},
+        "bundle_bytes": {"type": ["integer", "null"]},
+        "upload_started_utc": {"type": ["string", "null"]},
+        "server_package": {
+          "type": ["object", "null"],
+          "additionalProperties": true,
+          "description": "What VRChat's own record says about this platform's package: id, asset_version, created_at, unity_sort_number, variant, unity_version. Recorded verbatim; nothing is derived and nothing is invented."
+        },
+        "server_binding": {
+          "enum": ["timestamp_correlation", "none", null],
+          "description": "HOW link 5 is bound, said out loud. VRChat exposes NO bundle hash, so the strongest available binding is the package's created_at correlated with this ledger's own upload row. A reader must never mistake that for a content hash."
+        },
+        "attestation_ref": {"type": ["string", "null"]},
+        "rollback_to_sequence": {"type": ["integer", "null"]},
+        "environment": {
+          "enum": ["LOCAL_BUILD_TEST", "LIVE_SERVER", null],
+          "description": "WHICH AVATAR THE PERSON ACTUALLY WORE: the LOCAL Build & Test bundle on their own machine, or the LIVE package VRChat serves. Absent on rows written before the distinction existed, and those are server rows by construction because `attest` has always required link 5 to be current. Pooling the two would let a local bundle mark the live avatar physically verified, which is the same mistake as reading presence as parity."
+        },
+        "candidate_id": {
+          "type": ["string", "null"],
+          "description": "The PRE-HUMAN-TEST candidate receipt this row binds to. A physical result names the exact build that was worn, so a later rebuild cannot inherit it."
+        },
+        "receipt_sha256": {
+          "type": ["string", "null"],
+          "description": "sha256 of that candidate receipt. This is what makes the binding proof against drift: a different build has a different receipt."
+        },
+        "human_test_feature": {
+          "type": ["string", "null"],
+          "description": "The feature scope the person was asked about (floor, eyes, hands, motion, release). A PASS answers that question and no other."
+        },
+        "human_test_device": {
+          "type": ["string", "null"],
+          "description": "Which device the person used (desktop, pcvr_headset, quest_headset), as declared in the receipt. Null on rows written before the device was recorded."
+        },
+        "human_test_diagnostic": {
+          "type": ["boolean", "null"],
+          "description": "True when the scope was a DIAGNOSTIC runtime scope (blink, pants_driver): such a result is never motion acceptance, arm approval, release acceptance or permission to publish."
+        },
+        "human_test_result": {
+          "enum": ["PASS", "FAIL", null],
+          "description": "What the person reported. Never inferred, never derived from a build result."
+        },
+        "local_test_verdict": {
+          "enum": ["LOCAL_TEST_CURRENT", "LOCAL_TEST_STALE", "PUBLISHED_AVATAR_WORN", "WRONG_AVATAR_WORN", "LOCAL_TEST_NOT_OBSERVED", "WRONG_GENERATION", "NO_LOCAL_TEST", "AMBIGUOUS", "UNMEASURED", null],
+          "description": "WHICH AVATAR THE CLIENT LOADED, from `factory.avatar.localtest.certify`, on a LOCAL_BUILD_TEST result. Only LOCAL_TEST_CURRENT can be recorded -- every other verdict refuses -- but it is written down rather than implied, because a row that records only the person's PASS is indistinguishable from the three rows the incident would have produced. Absent on LIVE_SERVER rows: a bundle on one machine says nothing about the package VRChat serves."
+        },
+        "local_test_binding": {
+          "type": ["string", "null"],
+          "description": "HOW that binding was made, in the verdict's own words. VRChat never prints a content hash for the avatar it loads, so byte identity rests on path, modification time and the factory's own re-hash, and the session evidence is separate from it. A reader must be able to see which of the two held without assuming the client vouched for bytes it never mentioned."
+        },
+        "why": {"type": "string"},
+        "recorded_by": {"type": "string"}
+      }
+    }
+  }
+}

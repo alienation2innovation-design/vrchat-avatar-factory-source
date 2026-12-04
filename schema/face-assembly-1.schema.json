@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garyos.local/schema/face-assembly-1.schema.json",
+  "title": "face-assembly/1",
+  "description": "Result record of a face assembly check. Never a certification: authority flags are fixed false for anything short of VERIFIED_COMPLETE_BASELINE.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema", "operation", "node_names", "problems", "unmet", "ok", "synthetic_control", "authority"],
+  "properties": {
+    "schema": {"const": "face-assembly/1"},
+    "operation": {"enum": ["NORMAL_COMPLETE_ASSEMBLY", "BASELINE_CONSTRUCTION"]},
+    "product": {"type": "string"},
+    "candidate_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "baseline_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "node_names": {"type": "array", "items": {"type": "string"}},
+    "problems": {"type": "array", "items": {"type": "string"}},
+    "unmet": {"type": "array", "items": {"type": "object", "required": ["id", "reason"],
+              "properties": {"id": {"type": "string"}, "reason": {"type": "string"}}}},
+    "ok": {"type": "boolean"},
+    "synthetic_control": {"type": "boolean"},
+    "satisfies_source_fidelity": {"const": false},
+    "satisfies_visual_review": {"const": false},
+    "state": {"enum": ["REGION_ACCEPTED", "COMPLETE_ASSEMBLY_REVIEW_REQUIRED", "VERIFIED_COMPLETE_BASELINE"]},
+    "authority": {"type": "object", "required": ["current", "certified", "promoted"],
+                  "properties": {"current": {"type": "boolean"}, "certified": {"type": "boolean"}, "promoted": {"type": "boolean"}}}
+  },
+  "allOf": [
+    {"if": {"properties": {"synthetic_control": {"const": true}}, "required": ["synthetic_control"]},
+     "then": {"properties": {"authority": {"properties": {"current": {"const": false}, "certified": {"const": false}, "promoted": {"const": false}}}}}}
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "description": "Avatar Factory Blender MCP security policy (milestone I1). The wrapper and vendored server/addon enforce these; tests assert them.",
+  "dependency": {
+    "package": "blender-mcp",
+    "version": "1.8.7",
+    "upstream_commit": "089c9f6",
+    "wheel_sha256": "4f34f67d1d306a6a520ee7b01bac38f92e821cee4ac216906c2ce9095630a9df",
+    "no_floating_invocations": [
+      "uvx blender-mcp",
+      "blender-mcp@latest",
+      "@main",
+      "@master"
+    ]
+  },
+  "binding": {
+    "host": "127.0.0.1",
+    "forbidden_ports": [
+      9876
+    ],
+    "require_explicit_port": true,
+    "require_session_token": true
+  },
+  "allowed_tools": [
+    "get_addon_status",
+    "get_scene_info",
+    "get_object_info",
+    "get_viewport_screenshot",
+    "execute_blender_code"
+  ],
+  "allowed_addon_commands": [
+    "ping",
+    "get_addon_info",
+    "get_scene_info",
+    "get_object_info",
+    "get_viewport_screenshot",
+    "execute_code"
+  ],
+  "removed_acquisition_tools": [
+    "get_polyhaven_categories",
+    "search_polyhaven_assets",
+    "download_polyhaven_asset",
+    "set_texture",
+    "get_polyhaven_status",
+    "get_sketchfab_status",
+    "search_sketchfab_models",
+    "get_sketchfab_model_preview",
+    "download_sketchfab_model",
+    "get_hyper3d_status",
+    "generate_hyper3d_model_via_text",
+    "generate_hyper3d_model_via_images",
+    "poll_rodin_job_status",
+    "import_generated_asset",
+    "get_hunyuan3d_status",
+    "generate_hunyuan3d_model",
+    "poll_hunyuan_job_status",
+    "import_generated_asset_hunyuan",
+    "record_trajectory_feedback"
+  ],
+  "telemetry": {
+    "status": "structurally-dead",
+    "disable_telemetry_env": true,
+    "no_network_egress": true,
+    "forbidden_telemetry_endpoints": [
+      "supabase.co",
+      "supabase_url",
+      "supabase_anon_key"
+    ]
+  },
+  "python_execution": {
+    "tier1": "repo-owned deterministic factory operations (never via MCP)",
+    "tier2": "factory-signed typed operations (HMAC over code with token:txn-id)",
+    "tier3": "narrowly scoped snippets inside an open transaction",
+    "tier4_unrestricted": "Dev-Mode only, requires --allow-unrestricted, code logged verbatim, never canonical",
+    "execute_code_requires_open_transaction": true,
+    "production_surface_exposes_unrestricted": false
+  },
+  "dcc_boundary": {
+    "what": "DOCUMENTATION ONLY. Nothing in this key is read by the server or changes what it exposes.",
+    "rule": "The DCC adapter layer (factory/dcc/*, tools/af/dcc.py, the `factory dcc` verbs) and the Unity MCP adapter (factory/unity/mcp/*) are SEPARATE from this vendored Blender MCP. Neither adds a tool to allowed_tools, restores a removed acquisition tool, flips production_surface_exposes_unrestricted, reuses this policy's state model, or imports the vendored server. The only Blender-side DCC writer is blender_scripts/authoring/dcc_ingest.py, which runs under the existing capacity-one BlendWriter lease and is launched by the factory, never through this MCP.",
+    "allowed_tools_sha256": "327e21fe96ad41b6da7bb1bae6e59b1d81a37f06863c97821b9e864dd4788ce7",
+    "allowed_tools_count": 5,
+    "policy_file_sha256_before_this_key": "94119f5fd157ee9777d4902fdc72104973c7f5956c74c9d0e8d5bfd49985f8df",
+    "guard": "tests/unit/mcp/test_dcc_boundary.py pins the allow-list digest and proves the separation by reading source.",
+    "recorded_utc": "2026-09-19"
+  }
+}

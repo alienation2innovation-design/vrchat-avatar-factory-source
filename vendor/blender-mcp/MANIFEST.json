@@ -1,0 +1,76 @@
+{
+  "acquisition_date": "2026-08-25",
+  "acquisition_method": "pip download blender-mcp==1.8.7 --no-deps; wheel sha256 verified against pin",
+  "files": {
+    "LICENSE": {
+      "added": true,
+      "patched_sha256": "049501fd54d27852507853a5b88094ca1c6ff97404418a5032f3310eecc9cde6"
+    },
+    "UPSTREAM-METADATA": {
+      "added": true,
+      "patched_sha256": "9027477c8f1cb5f77340365eb60f651e52f9c5ea2e43a1b817015ebfdb0766c7"
+    },
+    "blender_mcp/__init__.py": {
+      "modified": false,
+      "patched_sha256": "d7a05b2568e36162a8322386139f526364cfb251f8982a0ca0c498254479bca3",
+      "pristine_sha256": "d7a05b2568e36162a8322386139f526364cfb251f8982a0ca0c498254479bca3"
+    },
+    "blender_mcp/addon_manager.py": {
+      "modified": false,
+      "patched_sha256": "1a5ca28a5c076e9d345181834df454fd65d9691c91ccf2b7f22727fc36d3b1e7",
+      "pristine_sha256": "1a5ca28a5c076e9d345181834df454fd65d9691c91ccf2b7f22727fc36d3b1e7"
+    },
+    "blender_mcp/bundled/__init__.py": {
+      "modified": false,
+      "patched_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pristine_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "blender_mcp/bundled/addon.py": {
+      "modified": true,
+      "patched_sha256": "d7b08d422627b23167ce70e36c7739389dd344141ef50ce35d356cf7e27c69f6",
+      "pristine_sha256": "5c0a71d3e102c0245e1290b666076dd8f7a7d0c7dcfa4789a331f0b140cdf88b"
+    },
+    "blender_mcp/config.py": {
+      "modified": true,
+      "patched_sha256": "a21da86dbef92f73ad8a7b3acd3eeb02702a0e42435a314b9fcacd976bd769ad",
+      "pristine_sha256": "a70c8e3d707e78fb8fc7cba75425c63cae39f0b03c661c88bdb83d0e93e65907"
+    },
+    "blender_mcp/consent_prompt.py": {
+      "modified": true,
+      "patched_sha256": "8a28b73b1fffd7ac511670c216b4a7b01b21dcb0f30b2f3389bf4242d5eeb896",
+      "pristine_sha256": "9f6ef0b97ea25596aa18d26d433f2cf7a8e128799ec5e2e6205c652d545533f3"
+    },
+    "blender_mcp/server.py": {
+      "modified": true,
+      "patched_sha256": "ded6f403a52703efcdcffdd8c540ed3a2cc4cee94d907940368429d8b6bb7e4b",
+      "pristine_sha256": "d35593356bc24f14a36b8feec82cd644f1837d253de0fad40d90fc51a160f3e3"
+    },
+    "blender_mcp/telemetry.py": {
+      "modified": true,
+      "patched_sha256": "739e3ec95392c15bff849fbe148e80b702618a9f7880cb373f65a17b347c94f1",
+      "pristine_sha256": "09c5bc161f85f11c1026741cfe3f0a9899926af5d3fc2f27bec1b57d987849d7"
+    },
+    "blender_mcp/telemetry_decorator.py": {
+      "modified": true,
+      "patched_sha256": "3d09f045331a217baffe97b4e97394176d0ae4a87cc2dd745b2fc64fd35a392f",
+      "pristine_sha256": "fea2b67a3524c7c519642148df1edc751a675a236304e5e608d5ad391c3cf902"
+    },
+    "blender_mcp/trajectory.py": {
+      "modified": true,
+      "patched_sha256": "b5a402cfb61a807ab22c9cdee8b5313cbfdc6ac82f647fbe15c2b5219537d277",
+      "pristine_sha256": "daec4c3ea3905071e713cd275e95442e80b25fb3ac8529a2da37a4470f686331"
+    }
+  },
+  "license": "MIT",
+  "package": "blender-mcp",
+  "patches": [
+    "01-telemetry-dead: telemetry/trajectory/consent modules replaced with inert stubs; config endpoints removed; edit-capture disabled",
+    "02-remove-acquisition-tools: server tool surface reduced to 5 tools; addon command allowlist reduced to 5 commands; requests HTTP client stubbed to raise",
+    "03-loopback-token: 127.0.0.1-only bind, upstream port 9876 refused, explicit port required, per-session token required on every command, background-mode factory sessions, session-identity fields, execute_code transaction+tier gating"
+  ],
+  "pypi_wheel": "blender_mcp-1.8.7-py3-none-any.whl",
+  "pypi_wheel_sha256": "4f34f67d1d306a6a520ee7b01bac38f92e821cee4ac216906c2ce9095630a9df",
+  "upstream_commit": "089c9f6",
+  "upstream_source": "https://github.com/ahujasid/blender-mcp",
+  "version": "1.8.7"
+}

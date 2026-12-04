@@ -1,0 +1,43 @@
+// AF/StandardDoubleSided (v3, back faces culled where the vertex colour is dark): Unity's Standard BRDF as a surface shader with Cull Off, so faces render from BOTH sides.
+// Purpose (Gary's directive, 2026-10-30): the open commissure cracks show the WORLD through backface-culled geometry
+// (12,983 exact-background pixels measured inside one mouth view); double-sided rendering terminates those sight lines
+// on the far surface's dark interior instead.  Property names match Standard, so a material keeps its textures and
+// values across the swap.  In-repo authorship; no third-party code.  The torn-seam shapes REMAIN a defect either way —
+// hiding the background never closes lz-lip-edge-zigzag on its own.
+Shader "AF/StandardDoubleSided" {
+    Properties {
+        _Color ("Color", Color) = (1,1,1,1)
+        _MainTex ("Albedo (RGB)", 2D) = "white" {}
+        _BumpMap ("Normal Map", 2D) = "bump" {}
+        _Glossiness ("Smoothness", Range(0,1)) = 0.5
+        _Metallic ("Metallic", Range(0,1)) = 0.0
+    }
+    SubShader {
+        Tags { "RenderType"="Opaque" }
+        LOD 200
+        Cull Off
+        CGPROGRAM
+        #pragma surface surf Standard fullforwardshadows
+        #pragma target 3.0
+        sampler2D _MainTex;
+        sampler2D _BumpMap;
+        struct Input { float2 uv_MainTex; float2 uv_BumpMap; fixed facing : VFACE; float4 color : COLOR; };
+        half _Glossiness;
+        half _Metallic;
+        fixed4 _Color;
+        void surf (Input IN, inout SurfaceOutputStandard o) {
+            // 2026-11-26 (v3): where the mesh's vertex colour is DARK (red below 0.5) a back face is not drawn.  The exporter paints the hands dark and everything else
+            // white, so the hands are single-sided (the inside of skin folded at a curled finger base showed as black slits, worn z5c) while the rest of the body,
+            // the mouth corners included, stays double-sided exactly as before.  A mesh WITHOUT vertex colours reads white: nothing is culled, as in v1.
+            if (IN.facing < 0 && IN.color.r < 0.5) clip(-1);
+            fixed4 c = tex2D (_MainTex, IN.uv_MainTex) * _Color;
+            o.Albedo = c.rgb;
+            o.Normal = UnpackNormal (tex2D (_BumpMap, IN.uv_BumpMap));
+            o.Metallic = _Metallic;
+            o.Smoothness = _Glossiness;
+            o.Alpha = c.a;
+        }
+        ENDCG
+    }
+    FallBack "Diffuse"
+}

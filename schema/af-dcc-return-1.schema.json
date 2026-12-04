@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "af-dcc-return-1",
+  "title": "External DCC return manifest",
+  "description": "What one external attempt hands back. It names its parent exchange by digest, so a return cannot be re-parented onto a different operation, and it must state whether topology was preserved or replaced -- an undeclared replacement silently invalidates rig, UV, weight and shape-key reuse.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "exchange_sha256",
+    "attempt_id",
+    "operator",
+    "topology_mode",
+    "authoring_note",
+    "artifacts",
+    "review_images"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-dcc-return/1"
+    },
+    "exchange_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "attempt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "topology_mode": {
+      "enum": [
+        "PRESERVED",
+        "DECLARED_REPLACEMENT"
+      ]
+    },
+    "authoring_note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "project_file_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "review_images": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "surface_owners": {
+      "description": "One name per visible feature this return delivers. ONE AVATAR INSTANCE DOES NOT REQUIRE ONE CONNECTED MESH COMPONENT -- uniqueness means exactly one owner for each visible feature, not one fused blob. A name appearing twice is two objects claiming the same feature, which is how a candidate acquires a second cuff per forearm. Optional in the manifest and REQUIRED by ingest: a return that declares no owners is UNMEASURED, and an absent declaration is refused rather than read as 'nothing is duplicated'.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

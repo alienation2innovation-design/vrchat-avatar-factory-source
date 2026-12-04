@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-preserve-states-response-1.schema.json",
+  "title": "af-preserve-states-response/1",
+  "description": "The response receipt Gary's local-console review of ONE product-state declaration digest writes (factory/preserve/statesreview.py). It binds one typed answer to one exact declaration digest; it is not cryptographic proof of identity and it resolves no visual gate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "avatar_id",
+    "declaration_path",
+    "declaration_sha256",
+    "response",
+    "decision_by",
+    "decision_utc",
+    "account_sid_sha256",
+    "host_identity_sha256",
+    "console_check",
+    "process_ancestry",
+    "challenge_sha256",
+    "trust_limits"
+  ],
+  "properties": {
+    "schema": {
+      "const": "af-preserve-states-response/1"
+    },
+    "avatar_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "declaration_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "declaration_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "response": {
+      "type": "string",
+      "enum": [
+        "APPROVE_STATES",
+        "REJECT_STATES"
+      ]
+    },
+    "decision_by": {
+      "const": "Gary Barrios"
+    },
+    "decision_utc": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "account_sid_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "host_identity_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "console_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stdin_isatty",
+        "stdout_isatty"
+      ],
+      "properties": {
+        "stdin_isatty": {
+          "type": "boolean"
+        },
+        "stdout_isatty": {
+          "type": "boolean"
+        }
+      }
+    },
+    "process_ancestry": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "pid",
+          "name"
+        ],
+        "properties": {
+          "pid": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "challenge_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "trust_limits": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

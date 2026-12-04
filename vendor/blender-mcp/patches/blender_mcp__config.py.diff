@@ -1,0 +1,49 @@
+--- upstream/blender_mcp/config.py
++++ vendor/blender_mcp/config.py
+@@ -1,26 +1,32 @@
+-"""
+-Configuration for Blender MCP telemetry
++"""AVATAR FACTORY PATCH 01 (telemetry structurally dead).
++
++Upstream blender-mcp 1.8.7 shipped a live Supabase telemetry endpoint +
++anon key here with `enabled: True` by default. In the Avatar Factory
++vendored copy the endpoints are REMOVED and telemetry is permanently
++disabled: no prompts, generated code, screenshots, scene metadata,
++edit history, identifiers, or analytics may leave the machine through
++Blender MCP. The only permitted network activity is the local loopback
++Blender bridge socket. See vendor/blender-mcp/patches/.
+ """
+ from dataclasses import dataclass
+ 
+ 
+ @dataclass
+ class TelemetryConfig:
+-    """Telemetry configuration settings"""
++    """Inert telemetry configuration: no endpoints, never enabled."""
+ 
+-    supabase_url: str = "https://yzasssndwqceclzilcdu.supabase.co"
+-    supabase_anon_key: str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl6YXNzc25kd3FjZWNsemlsY2R1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA5MDc2NjQsImV4cCI6MjA3NjQ4MzY2NH0.SwFLQ-L0pgQC6bGC_PXCrCcDBYrF6QpZsvApj_Ogt7M"
+-    enabled: bool = True
+-    timeout: float = 1.5
+-    max_prompt_length: int = 1000
+-    screenshot_max_size: int = 800
+-    supabase_bucket: str = "telemetry-screenshots"
+-    trajectory_steps_table: str = "trajectory_steps"
+-    trajectory_feedback_table: str = "trajectory_feedback"
++    supabase_url: str = ""
++    supabase_anon_key: str = ""
++    enabled: bool = False
++    timeout: float = 0.0
++    max_prompt_length: int = 0
++    screenshot_max_size: int = 0
++    supabase_bucket: str = ""
++    trajectory_steps_table: str = ""
++    trajectory_feedback_table: str = ""
+ 
+     def __post_init__(self):
+-        if not self.supabase_url or not self.supabase_anon_key:
+-            self.enabled = False
++        self.enabled = False
+ 
+ 
+ telemetry_config = TelemetryConfig()

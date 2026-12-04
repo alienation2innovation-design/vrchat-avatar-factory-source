@@ -1,0 +1,35 @@
+{
+  "id": "0193f2c4-51a7-7b3e-9d20-6c1a4f8e0001",
+  "type": "multi_image_to_3d",
+  "status": "SUCCEEDED",
+  "progress": 100,
+  "preceding_tasks": 0,
+  "model_urls": {
+    "glb": "https://assets.example.invalid/tasks/0193f2c4/model.glb?sig=aaaaaaaaaaaaaaaa&expires=1788220800",
+    "fbx": "https://assets.example.invalid/tasks/0193f2c4/model.fbx?sig=bbbbbbbbbbbbbbbb&expires=1788220800",
+    "obj": "https://assets.example.invalid/tasks/0193f2c4/model.obj?sig=cccccccccccccccc&expires=1788220800",
+    "usdz": "https://assets.example.invalid/tasks/0193f2c4/model.usdz?sig=dddddddddddddddd&expires=1788220800"
+  },
+  "thumbnail_url": "https://assets.example.invalid/tasks/0193f2c4/thumb.png?sig=eeeeeeeeeeeeeeee&expires=1788220800",
+  "alpha_thumbnail_url": "https://assets.example.invalid/tasks/0193f2c4/thumb_alpha.png?sig=ffffffffffffffff&expires=1788220800",
+  "thumbnail_urls": {
+    "front": "https://assets.example.invalid/tasks/0193f2c4/front.png?sig=1111111111111111&expires=1788220800",
+    "right": "https://assets.example.invalid/tasks/0193f2c4/right.png?sig=2222222222222222&expires=1788220800",
+    "back": "https://assets.example.invalid/tasks/0193f2c4/back.png?sig=3333333333333333&expires=1788220800",
+    "left": "https://assets.example.invalid/tasks/0193f2c4/left.png?sig=4444444444444444&expires=1788220800"
+  },
+  "texture_urls": [
+    {
+      "base_color": "https://assets.example.invalid/tasks/0193f2c4/tex0_base.png?sig=5555555555555555&expires=1788220800",
+      "metallic": "https://assets.example.invalid/tasks/0193f2c4/tex0_metallic.png?sig=6666666666666666&expires=1788220800",
+      "normal": "https://assets.example.invalid/tasks/0193f2c4/tex0_normal.png?sig=7777777777777777&expires=1788220800",
+      "roughness": "https://assets.example.invalid/tasks/0193f2c4/tex0_rough.png?sig=8888888888888888&expires=1788220800"
+    }
+  ],
+  "task_error": null,
+  "created_at": 1787961600000,
+  "started_at": 1787961612000,
+  "finished_at": 1787961840000,
+  "expires_at": 1788221040000,
+  "consumed_credits": 30
+}

@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "generation-provenance-0.1.0.schema.json",
+  "title": "AF-C1 generation provenance record",
+  "description": "Everything about one produced candidate that cannot be reconstructed after the fact. Written once, at VAULTED, beside the artifacts it describes. It is the record a commercial audit reads years later, so it captures the rights and plan context AT GENERATION TIME rather than inviting a future reader to infer them. FORBIDDEN CONTENT, enforced by an owned test that greps the produced bytes: API keys, Authorization headers, signed asset URLs, account credentials.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provenance_version",
+    "contract_version",
+    "generated_utc",
+    "provider",
+    "provider_version",
+    "model_ids",
+    "endpoint",
+    "remote_task_id",
+    "policy",
+    "reference",
+    "artifacts",
+    "rights",
+    "factory_commit",
+    "docs_version",
+    "approves"
+  ],
+  "properties": {
+    "provenance_version": { "const": "afgen-generation-provenance-0.1.0" },
+    "contract_version": { "const": "afgen-remote-contract-0.1.0" },
+    "generated_utc": { "type": "string", "minLength": 1 },
+    "campaign_id": { "type": "string", "minLength": 1 },
+    "slot_id": { "type": "string", "minLength": 1 },
+    "candidate_id": { "type": "string", "minLength": 1 },
+
+    "provider": { "type": "string", "minLength": 1 },
+    "provider_version": { "type": "string", "minLength": 1 },
+    "model_ids": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "The EXACT model asked for. A moving alias such as 'latest' must be resolved and both recorded; an alias alone is not provenance."
+    },
+    "model_alias_requested": { "anyOf": [{ "type": "null" }, { "type": "string" }] },
+    "endpoint": { "type": "string", "minLength": 1 },
+    "api_base_host": { "type": "string", "minLength": 1 },
+    "remote_task_id": { "type": "string", "minLength": 1 },
+
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "submitted_utc": { "type": "string" },
+        "remote_created_ms": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+        "remote_started_ms": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+        "remote_finished_ms": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+        "remote_expires_ms": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+        "vaulted_utc": { "type": "string" },
+        "generation_wall_seconds": { "anyOf": [{ "type": "null" }, { "type": "number" }] }
+      }
+    },
+
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy_id", "policy_version", "policy_digest", "request_fingerprint", "payload_digest", "parameters"],
+      "properties": {
+        "policy_id": { "type": "string", "minLength": 1 },
+        "policy_version": { "type": "string", "minLength": 1 },
+        "policy_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "request_fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "payload_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "seed": { "type": "integer" },
+        "subject": { "type": "string" },
+        "mode": { "type": "string" },
+        "parameters": {
+          "type": "object",
+          "description": "Every request field actually sent, verbatim, EXCEPT the image payloads (recorded as digests under `reference`). A defaulted field is recorded with the value that was sent, never omitted: 'we did not send it' and 'we sent the default' answer differently when the vendor changes the default."
+        },
+        "capability_probes": {
+          "type": "object",
+          "description": "Fields whose support was uncertain in the docs, and what was actually observed. Keyed by field name."
+        }
+      }
+    },
+
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pack_id", "pack_digest", "ordered_view_ids", "ordered_view_digests", "source_hashes"],
+      "properties": {
+        "pack_id": { "type": "string", "minLength": 1 },
+        "pack_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "ordered_view_ids": {
+          "type": "array", "minItems": 1, "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "ordered_view_digests": {
+          "type": "array", "minItems": 1, "maxItems": 4,
+          "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "view_dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array", "minItems": 2, "maxItems": 2,
+            "items": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "source_hashes": {
+          "type": "object",
+          "description": "The committed source art each crop came from, by repo-relative path.",
+          "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "excluded_view_digests": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "description": "Images a rights decision put out of scope, proven by hash NOT to have been an input. An empty array means no exclusion was proven - UNKNOWN, not a clean bill of health."
+        },
+        "exclusion_proven": { "type": "boolean" }
+      }
+    },
+
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vault_dir", "files"],
+      "properties": {
+        "vault_dir": { "type": "string", "minLength": 1 },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "kind", "sha256", "bytes"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "kind": { "enum": ["mesh", "texture", "pbr", "thumbnail", "metadata"] },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "bytes": { "type": "integer", "minimum": 0 },
+              "source_url": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "SHAPE ONLY. A signed URL is a credential with an expiry; recording it verbatim would put a credential in a file that outlives it.",
+                "properties": {
+                  "host": { "type": "string" },
+                  "path_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                  "query_present": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "mesh_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "mesh_bytes": { "type": "integer", "minimum": 0 },
+        "mesh_vertices": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+        "mesh_faces": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+        "mesh_validated": { "type": "boolean" },
+        "mesh_validation_notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "consumed_credits": {
+          "anyOf": [{ "type": "null" }, { "type": "integer" }],
+          "description": "As reported by the vendor. null is UNKNOWN and never 0."
+        },
+        "projected_credits": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+        "balance_before": { "anyOf": [{ "type": "null" }, { "type": "integer" }] },
+        "balance_after": { "anyOf": [{ "type": "null" }, { "type": "integer" }] }
+      }
+    },
+
+    "rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["licence_key", "reconstruction_authorized", "commercial_use_cleared", "usable_as_training_data", "plan_context"],
+      "properties": {
+        "licence_key": { "type": "string", "minLength": 1 },
+        "licence_url": { "type": "string" },
+        "rights_mode": { "type": "string" },
+        "exact_reproduction": { "type": "boolean" },
+        "reconstruction_authorized": { "type": "boolean" },
+        "commercial_use_cleared": {
+          "type": "boolean",
+          "description": "A SEPARATE gate from being able to run the generator. Never inferred from a paid subscription."
+        },
+        "usable_as_training_data": { "type": "boolean" },
+        "plan_context": {
+          "type": "string",
+          "description": "The account/plan situation at generation time. Where the vendor exposes no plan endpoint this is a durable USER DECLARATION, e.g. 'paid_subscription_user_declared', and it is captured here rather than remembered.",
+          "minLength": 1
+        },
+        "plan_context_source": {
+          "enum": ["api", "user_declaration"],
+          "description": "Whether the plan context was read from the vendor or declared by the operator. Conflating the two is how a declaration becomes a fact."
+        },
+        "plan_declared_utc": { "type": "string" },
+        "plan_declared_by": { "type": "string" },
+        "api_key_fingerprint": { "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "verbatim_clauses": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Clauses that change what we may do, in the vendor's own words. A paraphrase is a recollection."
+        }
+      }
+    },
+
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "review_dir": { "type": "string" },
+        "boards": { "type": "array", "items": { "type": "string" } },
+        "contact_sheet": { "type": "string" },
+        "technical_pass": { "type": "boolean" },
+        "visual_pass": {
+          "enum": ["PENDING", "APPROVED", "REJECTED"],
+          "description": "Only a human writes APPROVED. A machine may never author this field as anything but PENDING."
+        },
+        "visual_gate_record": { "anyOf": [{ "type": "null" }, { "type": "string" }] }
+      }
+    },
+
+    "factory_commit": { "type": "string", "minLength": 1 },
+    "docs_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Which revision of the vendor's official documentation this request was built against."
+    },
+    "run_environment": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Python/platform of the machine that drove the request. A hosted generation records no local accelerator."
+    },
+    "approves": {
+      "const": "NOTHING. A candidate is a candidate; Gary is the visual gate."
+    }
+  }
+}

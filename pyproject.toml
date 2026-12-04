@@ -1,0 +1,96 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "factory"
+version = "0.1.0"
+description = "Deterministic VRChat avatar factory (M0): validated avatar-spec JSON in, reproducible .blend + reports out"
+requires-python = ">=3.12"
+dependencies = [
+    "jsonschema>=4.21",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-xdist>=3.5",
+]
+# AF-A0C independent QA layer. EXACT pins — the audit records these
+# versions in provenance and trimesh_qa hard-fails on any other.
+qa = [
+    "trimesh==4.12.2",
+    "numpy==2.2.6",
+]
+
+# c007 isotropic remesher (rev 11 Z10): exact pin, the version is recorded in the remesh report.
+remesh = [
+    "pymeshlab==2023.12.post3",
+]
+
+[project.scripts]
+factory = "factory.cli:main"
+
+[tool.setuptools]
+# Explicit, not auto-discovered: this repo has several top-level
+# directories setuptools would otherwise treat as packages. Every
+# subpackage of `factory` must therefore be listed by hand, and one
+# that is missing is INVISIBLE to an installed (or editable) build
+# while still importing fine from the repo root — which is exactly how
+# `factory.generation` shipped in wave N1 without anyone noticing.
+packages = [
+    "factory",
+    "factory.rc1",
+    "factory.rc1g",
+    "factory.generation",
+    "factory.generation.providers",
+    "factory.generation.providers.fixture",
+    "factory.generation.providers.hunyuan",
+    "factory.generation.providers.meshy",
+    "factory.vrchat",
+    "factory.avatar",
+    "factory.limbref",
+    "factory.qa",
+    "factory.limbs",
+    "factory.motion",
+    "factory.visualqa",
+    "factory.fidelity",
+    "factory.packet",
+    "factory.bodycam",
+    "factory.handref",
+    "factory.dcc",
+    "factory.dcc.adapters",
+    "factory.unity",
+    "factory.unity.mcp",
+]
+
+# Listing a package ships its .py files and NOTHING else. Every path
+# below is a data file that lives inside a declared package and would
+# be silently dropped from an installed build without this section —
+# the same invisibility as a missing package, one level down. It is
+# not hypothetical which files those are: `pixel_targets.json` and the
+# whole `reference_masks/` set ARE the reference-authority mechanism,
+# so an installed build would import `factory.rc1g` successfully and
+# then fail to find the artwork it exists to enforce.
+[tool.setuptools.package-data]
+"factory.rc1" = ["INTERFACES.md"]
+"factory.rc1g" = ["data/*.json", "data/reference_masks/*"]
+"factory.visualqa" = ["data/*.json"]
+"factory.generation.providers.hunyuan" = ["runtime/requirements.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "real_stance: gate tests that keep the production stance reader (the miniature tree's toy FBX is honestly UNVERIFIED) instead of the measured-PASS fixture",
+    "serial_only: fails under parallel workers (shared on-disk resource), passes serially; `python -m tools.af.fast --full` runs it after the parallel phase",
+    "slow: the long families (see tools/af/slow_families.py); `python -m tools.af.fast` runs them last, the full serial run still includes them",
+    "blender: integration test that launches the real pinned Blender executable",
+    "live_install: installs real software on this machine; skipped unless explicitly sanctioned",
+    "connector_control: the mandatory positive control for canonical region connectors -- a synthetic socket and part that must assemble into one manifold shell. Run it alone with `pytest -m connector_control`.",
+    "record_not_live: RECORD != LIVE STATE -- negative fixtures for records read as present-tense truth. Run them alone with `pytest -m record_not_live`.",
+    "false_green_geometry: negative fixtures for geometry gates that reported PASS on a candidate they never measured locally. Run them alone with pytest -m false_green_geometry.",
+    "real_coverage: builds a test repo with the REAL recipes and recipe-coverage contract; fail-closed recipe resolution is exercised, not stubbed.",
+    "recipes_only_world: recipe resolution is real (a test-built recipe world) but coverage categories are not enforced.",
+    "lordz_fixtures: certification tests over the local content-addressed Lord Z fixture store under builds/_fixtures/preserve; where the store is absent they assert the typed refusal CERTIFICATION_FIXTURES_ABSENT -- they never skip.",
+]

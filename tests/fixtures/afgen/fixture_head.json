@@ -1,0 +1,36 @@
+{
+  "approves": "NOTHING.",
+  "bounds_m": [
+    [
+      -0.078,
+      -0.15,
+      0.0
+    ],
+    [
+      0.078,
+      0.092,
+      0.2
+    ]
+  ],
+  "component_count": 4,
+  "convention": "+Z up, -Y front (the character faces -Y), +X = CHARACTER LEFT",
+  "deliberate_properties": {
+    "front_back_asymmetric": "muzzle cone on -Y",
+    "left_right_asymmetric": "character's LEFT ear (+X) is 86 mm, RIGHT is 68 mm - a mirrored import or camera is VISIBLE, not plausible",
+    "multi_component": "separate parts on purpose; real neural output arrives with holes and loose parts. NOTE: each part is individually closed, so is_watertight is True while component_count is 4 - an importer that reads is_watertight as 'one solid' is wrong here, which is the point."
+  },
+  "extents_m": [
+    0.156,
+    0.242,
+    0.2
+  ],
+  "faces": 1352,
+  "fixture_version": "afgen-fixture-head-1.0.0",
+  "generator": "tools/af/make_afgen_fixture.py",
+  "geometry_digest": "146bd8e99a3222cd437604870b44cbf8f1121eadf1a7722e35171384c09aefec",
+  "glb_bytes": 25224,
+  "glb_sha256": "51678d017b7d893d072d08798053032d12d96fdd4007b30ed84340b02c665e28",
+  "is_watertight": true,
+  "vertices": 684,
+  "what": "Lead-owned stand-in for a neural provider's returned mesh. NOT Beeruz, NOT a candidate, NOT approved geometry. Exists so lanes A/B/C reach done without a GPU."
+}

@@ -1,0 +1,92 @@
+{
+  "schema": "af-anatomy-contract/1",
+  "contract_id": "synthetic-three-digit",
+  "version": "1.0.0",
+  "avatar_id": "synthetic-three-digit",
+  "manifest": "tests/fixtures/contracts/synthetic-three-digit-manifest.json",
+  "kind": "humanoid_derived",
+  "motion_archetype": "synthetic-humanoid-hand-3",
+  "coordinate_system": {
+    "source_space": "blender",
+    "up": "Z",
+    "forward": "-Y",
+    "units": "m",
+    "side_sign": {
+      "axis": "X",
+      "left_is_positive": true,
+      "measured_by": "declared by the fixture; this avatar is a test archetype and has no mesh"
+    }
+  },
+  "rest_pose": {
+    "space": "t_pose",
+    "tolerance_deg": 5.0,
+    "twist_tolerance_fraction": 0.1,
+    "why": "Three digits per hand, and one of them exists in the mesh without being driven by the Humanoid rig -- the asymmetric case that a hard-coded digit list cannot express."
+  },
+  "hands": {
+    "sides": ["Left", "Right"],
+    "symmetry": "partial",
+    "mirror_tolerance_mm": 0.05,
+    "palm_bone": "{side}Hand",
+    "digits": [
+      {
+        "name": "Claw",
+        "joints": ["Proximal", "Distal"],
+        "physical": true,
+        "humanoid_slot": null,
+        "opposable": false
+      },
+      {
+        "name": "Index",
+        "joints": ["Proximal", "Intermediate", "Distal"],
+        "physical": true,
+        "humanoid_slot": "{side}{name}{joint}",
+        "opposable": false
+      },
+      {
+        "name": "Middle",
+        "joints": ["Proximal", "Intermediate", "Distal"],
+        "physical": true,
+        "humanoid_slot": "{side}{name}{joint}",
+        "opposable": false
+      },
+      {
+        "name": "Spur",
+        "joints": ["Proximal"],
+        "sides": ["Right"],
+        "physical": true,
+        "humanoid_slot": null,
+        "opposable": false
+      },
+      {
+        "name": "Ring",
+        "joints": ["Proximal", "Intermediate", "Distal"],
+        "physical": false,
+        "humanoid_slot": null,
+        "opposable": false
+      }
+    ]
+  },
+  "arm_chains": [
+    {
+      "side": "Left",
+      "shoulder": "LeftShoulder",
+      "upper": "LeftUpperArm",
+      "lower": "LeftLowerArm",
+      "hand": "LeftHand"
+    },
+    {
+      "side": "Right",
+      "shoulder": "RightShoulder",
+      "upper": "RightUpperArm",
+      "lower": "RightLowerArm",
+      "hand": "RightHand"
+    }
+  ],
+  "unmapped_slots": {
+    "cite": "tests/fixtures/contracts/synthetic-three-digit-manifest.json#/rig/unmapped_bones",
+    "why": "Nine Humanoid finger slots are intentionally empty: Ring does not exist in the mesh at all, and Little is absent too. No code may invent a bone to fill any of them.",
+    "expected_count": 12
+  },
+  "notes": "A test archetype carrying three awkward cases at once: a physical digit with NO Humanoid slot (Claw), a digit that exists on one side only (Spur), and a declared-but-not-physical digit (Ring) whose absence is written down rather than merely omitted."
+}

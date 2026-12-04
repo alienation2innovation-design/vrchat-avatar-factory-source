@@ -1,0 +1,34 @@
+{
+  "manifest_version": "0.1.0",
+  "avatar": {
+    "id": "synthetic-three-digit",
+    "name": "Synthetic Three Digit"
+  },
+  "rig": {
+    "unmapped_bones": [
+      "LeftRingProximal",
+      "LeftRingIntermediate",
+      "LeftRingDistal",
+      "RightRingProximal",
+      "RightRingIntermediate",
+      "RightRingDistal",
+      "LeftLittleProximal",
+      "LeftLittleIntermediate",
+      "LeftLittleDistal",
+      "RightLittleProximal",
+      "RightLittleIntermediate",
+      "RightLittleDistal"
+    ]
+  },
+  "platforms": [
+    "Windows"
+  ],
+  "descriptor": {
+    "view_position": [
+      0.0,
+      1.4,
+      0.06
+    ],
+    "view_position_space": "unity"
+  }
+}

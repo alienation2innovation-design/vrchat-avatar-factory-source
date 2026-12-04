@@ -1,0 +1,24 @@
+{
+  "schema": "af-motion-contract/1",
+  "contract_id": "synthetic-humanoid-hand-5",
+  "version": "1.0.0",
+  "title": "Conventional five-finger humanoid",
+  "applies_to": ["humanoid"],
+  "required_sweeps": [
+    "arm.rest",
+    "arm.tpose",
+    "hand.curl_graded"
+  ],
+  "required_gates": [
+    "no_stray_weights",
+    "no_cross_digit_weights",
+    "rest_is_t_pose",
+    "thumb_opposition"
+  ],
+  "tolerated_unmeasured": [],
+  "not_applicable": [],
+  "thresholds": {},
+  "compatibility_profiles": ["adult-p50-mixed"],
+  "directions": ["lateral", "forward", "overhead", "cross_body", "to_chest"],
+  "notes": "`thumb_opposition` is REQUIRED here and NOT_APPLICABLE on the paw archetype. The same gate, two archetypes, no code branch -- which is the whole claim the contract layer makes."
+}

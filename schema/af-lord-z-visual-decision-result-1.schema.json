@@ -1,0 +1,115 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "af-lord-z-visual-decision-result-1",
+  "title": "Visual decision transaction result",
+  "description": "Names all four tracked authority inputs -- the chronicle events.jsonl, request.json, request-receipt.json and response-<verdict>.json -- with full hashes, plus the resolver's resolution for the gate and candidate.",
+  "type": "object",
+  "required": [
+    "schema",
+    "status",
+    "operation_id",
+    "request_id",
+    "component_id",
+    "gate",
+    "candidate_id",
+    "candidate_sha256",
+    "chronicle_path",
+    "chronicle_sha256",
+    "request_path",
+    "request_sha256",
+    "request_receipt_path",
+    "request_receipt_sha256",
+    "response_receipt_path",
+    "response_receipt_sha256",
+    "response",
+    "decision_event_id",
+    "resolution"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "const": "af-lord-z-visual-decision-result/1"
+    },
+    "status": {
+      "enum": [
+        "INCOMPLETE",
+        "COMPLETE"
+      ]
+    },
+    "operation_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "component_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gate": {
+      "type": "string",
+      "pattern": "^GATE-LZ-(COMPONENT-[A-Z-]+|TEMPLATE-[A-Z-]+|ASSEMBLY-PC)-VISUAL$"
+    },
+    "candidate_id": {
+      "type": "string",
+      "pattern": "^lord-z-[a-z-]+-i[0-9]{3}-[0-9a-f]{8}$"
+    },
+    "candidate_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "chronicle_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "chronicle_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "request_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "request_receipt_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "response_receipt_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "response_receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "response": {
+      "enum": [
+        "APPROVE_VISUAL",
+        "REJECT_VISUAL",
+        "CHANGE_AGAIN"
+      ]
+    },
+    "decision_event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "resolution": {
+      "enum": [
+        "VERIFIED_APPROVAL",
+        "REJECTED",
+        "PENDING",
+        "SUPERSEDED"
+      ]
+    }
+  }
+}

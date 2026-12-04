@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "avatar-spec-0.1.0.schema.json",
+  "title": "Avatar Spec v0.1.0",
+  "description": "Deterministic avatar specification for the VRChat Avatar Factory (M0). The spec is the single source of truth: every downstream artifact is a pure function of this document. Out-of-range values are validation errors, never clamped or replaced. Unknown keys are rejected at every level.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_version", "avatar", "skeleton", "body", "materials", "parts", "features"],
+  "properties": {
+    "spec_version": {
+      "description": "Schema version this spec targets. Const for M0; anything else is rejected.",
+      "const": "0.1.0"
+    },
+    "avatar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": {
+          "description": "Directory/file naming key for builds.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        },
+        "name": {
+          "description": "Display name.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "brief_file": {
+          "description": "Provenance pointer to the plain-English brief this spec was authored from (optional).",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "skeleton": {
+      "description": "Named skeleton preset. Single value in M0: the fixed VRChat-minimum humanoid bone set (Hips, Spine, Chest, Neck, Head, L/R Shoulder, UpperArm, LowerArm, Hand, L/R UpperLeg, LowerLeg, Foot).",
+      "enum": ["vrchat-humanoid-basic"]
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["height_m", "head_scale", "shoulder_width", "hip_width", "arm_length", "leg_length", "build"],
+      "properties": {
+        "height_m": {
+          "description": "Total avatar height in meters (sane VRChat range).",
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2.5
+        },
+        "head_scale": {
+          "description": "Chibi-to-realistic head proportion multiplier.",
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2.0
+        },
+        "shoulder_width": {
+          "description": "Relative multiplier.",
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.6
+        },
+        "hip_width": {
+          "description": "Relative multiplier.",
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.6
+        },
+        "arm_length": {
+          "description": "Relative multiplier.",
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1.3
+        },
+        "leg_length": {
+          "description": "Relative multiplier.",
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1.3
+        },
+        "build": {
+          "description": "Limb/torso thickness preset.",
+          "enum": ["slim", "average", "broad"]
+        }
+      }
+    },
+    "materials": {
+      "description": "PBR material palette. Names must be unique (enforced by the semantic validator).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/material" }
+    },
+    "parts": {
+      "description": "Body region to material-name mapping. Every referenced material must exist (enforced by the semantic validator).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["head", "torso", "arms", "legs", "hands", "feet"],
+      "properties": {
+        "head": { "$ref": "#/$defs/material_name" },
+        "torso": { "$ref": "#/$defs/material_name" },
+        "arms": { "$ref": "#/$defs/material_name" },
+        "legs": { "$ref": "#/$defs/material_name" },
+        "hands": { "$ref": "#/$defs/material_name" },
+        "feet": { "$ref": "#/$defs/material_name" }
+      }
+    },
+    "features": {
+      "description": "Procedural add-ons. All geometry is generated; schema 0.1.0 cannot express file references.",
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/feature" }
+    }
+  },
+  "$defs": {
+    "material_name": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "unit_interval": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "base_color", "metallic", "roughness"],
+      "properties": {
+        "name": { "$ref": "#/$defs/material_name" },
+        "base_color": {
+          "description": "RGBA, each channel 0-1.",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/unit_interval" }
+        },
+        "metallic": { "$ref": "#/$defs/unit_interval" },
+        "roughness": { "$ref": "#/$defs/unit_interval" },
+        "emission_color": {
+          "description": "RGB, each channel 0-1. Optional; the deterministic builder treats absence as [0,0,0].",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/unit_interval" }
+        },
+        "emission_strength": {
+          "description": "Optional; the deterministic builder treats absence as 0.0.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "scale_params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scale"],
+      "properties": {
+        "scale": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2.0
+        }
+      }
+    },
+    "feature": {
+      "description": "One procedural feature. oneOf per type so each type carries its own bounded param schema; in 0.1.0 every type takes scale_params.",
+      "oneOf": [
+        { "$ref": "#/$defs/feature_cat_ears" },
+        { "$ref": "#/$defs/feature_elf_ears" },
+        { "$ref": "#/$defs/feature_horns" },
+        { "$ref": "#/$defs/feature_tail" },
+        { "$ref": "#/$defs/feature_antenna" }
+      ]
+    },
+    "feature_cat_ears": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "material", "params"],
+      "properties": {
+        "type": { "const": "cat_ears" },
+        "material": { "$ref": "#/$defs/material_name" },
+        "params": { "$ref": "#/$defs/scale_params" }
+      }
+    },
+    "feature_elf_ears": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "material", "params"],
+      "properties": {
+        "type": { "const": "elf_ears" },
+        "material": { "$ref": "#/$defs/material_name" },
+        "params": { "$ref": "#/$defs/scale_params" }
+      }
+    },
+    "feature_horns": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "material", "params"],
+      "properties": {
+        "type": { "const": "horns" },
+        "material": { "$ref": "#/$defs/material_name" },
+        "params": { "$ref": "#/$defs/scale_params" }
+      }
+    },
+    "feature_tail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "material", "params"],
+      "properties": {
+        "type": { "const": "tail" },
+        "material": { "$ref": "#/$defs/material_name" },
+        "params": { "$ref": "#/$defs/scale_params" }
+      }
+    },
+    "feature_antenna": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "material", "params"],
+      "properties": {
+        "type": { "const": "antenna" },
+        "material": { "$ref": "#/$defs/material_name" },
+        "params": { "$ref": "#/$defs/scale_params" }
+      }
+    }
+  }
+}
