@@ -1,36 +1,70 @@
 # VRChat Avatar Factory
 
-**A Python and C# pipeline for transferring generated character designs into rigged, testable VRChat avatars.**
+**A Python and C# automation pipeline for moving generated character designs through rigging, Blender mechanics, Unity integration and evidence-based VRChat testing.**
 
-[Pipeline implementation](factory/) · [Command-line tools](tools/) · [Blender scripts](blender_scripts/) · [Unity integration](unity/) · [Tests](tests/) · [Publication notes](PUBLICATION.md)
+[Browse the pipeline](factory/) | [Review command tooling](tools/af/) | [Inspect Unity integration](unity/) | [Read the tests](tests/)
 
-## Engineering scope
+## Why it matters
 
-The pipeline covers source tracking, appearance-preserving transfer, Blender mechanics, Unity import and validation, evidence capture, and controlled local runtime testing. Source code also includes scheduling, resource guards, provenance and backup tooling.
+Taking a generated character from an approved image to a usable VR avatar is a multi-tool engineering problem. Geometry, appearance, rigging, deformation, Unity configuration and live behavior can fail independently. This project turns those stages into an explicit workflow with provenance, resource guards, verification gates and candidate evidence instead of treating export success as proof that an avatar works.
 
-| Area | Browse |
+## Architecture
+
+```mermaid
+flowchart LR
+    Brief[Approved design brief] --> Source[Tracked source and generation]
+    Source --> Transfer[Appearance-preserving transfer]
+    Transfer --> DCC[Blender and DCC mechanics]
+    DCC --> Unity[Unity import and validation]
+    Unity --> Runtime[Gated local VRChat test]
+    Source --> Evidence[Provenance and evidence]
+    Transfer --> Evidence
+    DCC --> Evidence
+    Unity --> Evidence
+    Runtime --> Evidence
+```
+
+Each stage has a different authority boundary. Generated appearance is preserved as product input, DCC operations are serialized, Unity and runtime checks remain explicit, and numeric measurements do not replace visual or headset review.
+
+## Key capabilities
+
+- Tracks source authority, candidate lineage and evidence across a long-running production workflow.
+- Coordinates generated inputs, Blender operations, Unity integration and local runtime gates.
+- Includes rigging, deformation, topology, clothing, hand, motion and visual-QA tooling.
+- Protects shared tools with leases, capacity controls and bounded execution paths.
+- Records provenance and verification results instead of treating stored records as live state.
+- Keeps private character assets and machine-specific bindings outside the public source snapshot.
+
+## Code map
+
+| Area | Start here |
 | --- | --- |
-| Avatar workflow and verification | [factory/avatar](factory/avatar/) |
-| Factory commands and automation | [tools/af](tools/af/) |
-| Rigging, deformation and export scripts | [blender_scripts](blender_scripts/) |
-| Editor integration and inspection | [unity](unity/) |
-| Unit and integration test definitions | [tests](tests/) |
-| Data contracts | [schema](schema/) |
+| Workflow, avatar and verification logic | [`factory`](factory/) |
+| Command-line and orchestration tools | [`tools/af`](tools/af/) |
+| Blender authoring and export operations | [`blender_scripts`](blender_scripts/) |
+| Unity editor integration | [`unity`](unity/) |
+| Contracts and schemas | [`schema`](schema/) |
+| Unit, integration and tool tests | [`tests`](tests/) |
+
+## Verify locally
+
+Requirements: Python 3.12 or newer. Blender, Unity, VRChat and model providers are not needed for the bounded source checks below.
+
+```powershell
+python -m compileall -q factory tools
+python -c "import json, pathlib, tomllib; [json.loads(p.read_text(encoding='utf-8')) for p in pathlib.Path('.').rglob('*.json')]; tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print('JSON and TOML syntax valid')"
+```
+
+The commands above check the publishable Python modules and structured files without launching project code. The full project suite includes tests that require omitted private fixtures, exact hash-bound inputs, pinned desktop applications or controlled local resources. Review [`VERIFICATION.md`](VERIFICATION.md) and test markers in [`pyproject.toml`](pyproject.toml) before running broader commands.
 
 ## Status and limits
 
-This is an active engineering project. It is **not a completed avatar release or a guarantee of correct VRChat tracking**. Wrist alignment, crouching, clothing intersections and accessory placement have required candidate-specific investigation. Editor measurements and successful builds do not establish headset behavior.
+This is active engineering source, not a completed avatar release or a guarantee of correct VRChat tracking. Candidate-specific work has included wrist alignment, crouching, clothing intersections and accessory placement. A successful build or improved geometry metric does not establish that an avatar looks correct or behaves correctly in a headset.
 
-All publishable implementation and test scripts are included, including historical diagnostic scripts outside the main source folders. Character assets, generated meshes and textures, personal instructions, private candidate evidence, operational approvals, environment bindings and private history are excluded. Diagnostic scripts under `avatar-projects` and `docs` retain their original paths for traceability; they are not a supported one-command product.
+The public snapshot preserves first-party implementation and test code while excluding private character assets, textures, measurements, operational approvals, machine configuration and private history. Some tests deliberately refuse or fail when those private fixtures are absent. Historical diagnostic scripts are retained for traceability and are not a supported one-command product.
 
-## Reviewing or adapting the source
+## Ownership and terms
 
-Read [PUBLICATION.md](PUBLICATION.md) and [VERIFICATION.md](VERIFICATION.md) first. Python dependencies and command entry points are declared in `pyproject.toml`. Unity and Blender integrations require compatible local tools, your own assets and explicit project configuration. Some tests depend on private fixtures and will not run from this source-only distribution.
+Gary J. Barrios directs product requirements, generated appearance, automation development and verification workflow using AI-assisted engineering tools. Third-party components remain separately attributed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-No model, Editor or production pipeline is launched by the publication checks. They validate source syntax and export integrity only. Do not run legacy diagnostic scripts against an existing project without reviewing their paths and write behavior.
-
-## Engineering ownership
-
-Gary J. Barrios directs the product requirements, generated appearance, automation development and verification workflow using AI-assisted engineering tools. Third-party components remain separately attributed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-[Copyright and source terms](LICENSE.md) · [Security reporting](SECURITY.md)
+[Publication notes](PUBLICATION.md) | [Verification record](VERIFICATION.md) | [Security reporting](SECURITY.md) | [Source terms](LICENSE.md)
